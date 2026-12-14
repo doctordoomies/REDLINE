@@ -18,3 +18,12 @@ From the repository root, run `python3 -m http.server 8000` and open http://loca
 Progress and personal bests are saved in browser storage for each site separately.
 
 Three.js and Barlow Condensed are bundled with their respective license files.
+
+## Racing tips
+
+- Follow a car at 6–32 m above 94 km/h without braking or boosting to recharge nitro.
+- Pass within roughly a meter of another car to start a chain. Another close pass within five seconds adds a multiplier, up to 5×. An impact breaks the chain.
+- Collect cyan rings for 125 credits and 45% nitro. Traffic can obstruct a ring.
+- Complete a run to record a ghost. The fastest recorded replay is saved locally. Negative splits mean you are ahead. Older personal best times without a replay remain on the title screen.
+
+Run the mechanics tests with Node.js 24 using `node --test race.test.mjs`.

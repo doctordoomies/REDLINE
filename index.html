@@ -1,20 +1,319 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><title>REDLINE — Sunset Express</title>
+<!doctype html><meta charset="utf-8" /><meta
+  name="viewport"
+  content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"
+/><title>REDLINE — Sunset Express</title>
 <style>
-@font-face{font-family:r;src:url(font.woff2)}*{box-sizing:border-box;touch-action:none;user-select:none}body{margin:0;background:#150d2c;color:white;font:18px r;overflow:hidden}canvas,#shade{position:absolute;inset:0;width:100%;height:100%}#shade{background:linear-gradient(#10072455,transparent 33%,transparent 70%,#07051eda);pointer-events:none}button{color:white;background:#16122aa8;border:1px solid #ffffff50;cursor:pointer;font:inherit;border-radius:8px;height:46px;min-width:46px}button:hover,button.on{background:#ffffff42}nav,#best,#hud,#menu,#title,#touch,#toast{position:absolute}nav{right:3vw;top:4vh;display:flex;gap:8px}#best,#hud{left:3vw;top:4vh}small{display:block;font: bold 11px Arial;letter-spacing:2px;color:#cdc4e7;margin-bottom:3px}#best{font-size:24px}#title,#menu,#toast{left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap}#title{top:7%}h1{font: min(15vh,19vw)/.94 r;margin:0;letter-spacing:-.045em;transform:skew(-5deg);filter:drop-shadow(0 5px #b81a57) drop-shadow(0 6px 12px #440b46);background:linear-gradient(white 46%,#ffcbdd 80%);background-clip:text;color:transparent;padding:0 .15em}#sub{letter-spacing:.32em;font-size:min(3vh,4vw);text-shadow:0 2px 6px #390225}#sub:before,#sub:after{content:'';display:inline-block;width:3em;height:3px;background:#ff617d;vertical-align:middle;margin:0 .6em}#menu{bottom:4%;width:100%}#go{background:#dfff39;color:#16122a;font-size:clamp(22px,3.5vh,34px);height:clamp(46px,7vh,74px);width:min(72vw,320px);transform:skew(-9deg);border:none;box-shadow:0 4px #849820;border-radius:5px}#go:hover{background:white}#help{white-space:normal;line-height:1.5;margin-top:2.5vh;font:bold clamp(10px,1.45vh,14px) Arial;letter-spacing:1px}#hud{font-size:32px;text-shadow:0 2px 6px black}#speed{font-size:60px}#bar{height:9px;background:#ffffff40;transform:skew(-16deg);margin:6px 0}#fuel{height:100%;background:#57efff}#toast{top:25%;font-size:30px;text-shadow:0 2px 6px #211435;color:#eaff52}#touch{bottom:4%;width:100%;padding:0 3%;display:flex;gap:8px}#touch button{height:68px;width:min(20vw,92px);font-size:22px}#touch button:nth-child(3){margin-left:auto}#touch button:last-child{color:#69f9ff} [hidden]{display:none!important}svg{width:22px;vertical-align:middle;fill:currentColor}
-@media(max-width:700px){#title{top:14%}#best,nav,#hud{top:2%}#hud{font-size:22px}#speed{font-size:38px}}
-@media(max-height:500px){#title{top:3%}#menu{bottom:2%}#help{display:none}#hud{font-size:18px}#speed{font-size:30px}}
+  @font-face {
+    font-family: r;
+    src: url(font.woff2);
+  }
+  * {
+    box-sizing: border-box;
+    touch-action: none;
+    user-select: none;
+  }
+  body {
+    margin: 0;
+    background: #150d2c;
+    color: white;
+    font: 18px r;
+    overflow: hidden;
+  }
+  canvas,
+  #shade {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  #shade {
+    background: linear-gradient(
+      #10072455,
+      transparent 33%,
+      transparent 70%,
+      #07051eda
+    );
+    pointer-events: none;
+  }
+  button {
+    color: white;
+    background: #16122aa8;
+    border: 1px solid #ffffff50;
+    cursor: pointer;
+    font: inherit;
+    border-radius: 8px;
+    height: 46px;
+    min-width: 46px;
+  }
+  button:hover,
+  button.on {
+    background: #ffffff42;
+  }
+  nav,
+  #best,
+  #hud,
+  #menu,
+  #title,
+  #touch,
+  #toast {
+    position: absolute;
+  }
+  nav {
+    right: 3vw;
+    top: 4vh;
+    display: flex;
+    gap: 8px;
+  }
+  #best,
+  #hud {
+    left: 3vw;
+    top: 4vh;
+  }
+  small {
+    display: block;
+    font: bold 11px Arial;
+    letter-spacing: 2px;
+    color: #cdc4e7;
+    margin-bottom: 3px;
+  }
+  #best {
+    font-size: 24px;
+  }
+  #title,
+  #menu,
+  #toast {
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+    white-space: nowrap;
+  }
+  #title {
+    top: 7%;
+  }
+  h1 {
+    font: min(15vh, 19vw)/0.94 r;
+    margin: 0;
+    letter-spacing: -0.045em;
+    transform: skew(-5deg);
+    filter: drop-shadow(0 5px #b81a57) drop-shadow(0 6px 12px #440b46);
+    background: linear-gradient(white 46%, #ffcbdd 80%);
+    background-clip: text;
+    color: transparent;
+    padding: 0 0.15em;
+  }
+  #sub {
+    letter-spacing: 0.32em;
+    font-size: min(3vh, 4vw);
+    text-shadow: 0 2px 6px #390225;
+  }
+  #sub:before,
+  #sub:after {
+    content: '';
+    display: inline-block;
+    width: 3em;
+    height: 3px;
+    background: #ff617d;
+    vertical-align: middle;
+    margin: 0 0.6em;
+  }
+  #menu {
+    bottom: 4%;
+    width: 100%;
+  }
+  #go {
+    background: #dfff39;
+    color: #16122a;
+    font-size: clamp(22px, 3.5vh, 34px);
+    height: clamp(46px, 7vh, 74px);
+    width: min(72vw, 320px);
+    transform: skew(-9deg);
+    border: none;
+    box-shadow: 0 4px #849820;
+    border-radius: 5px;
+  }
+  #go:hover {
+    background: white;
+  }
+  #help {
+    white-space: normal;
+    line-height: 1.5;
+    margin-top: 2.5vh;
+    font: bold clamp(10px, 1.45vh, 14px) Arial;
+    letter-spacing: 1px;
+  }
+  #hud {
+    font-size: 32px;
+    text-shadow: 0 2px 6px black;
+  }
+  #speed {
+    font-size: 60px;
+  }
+  #bar {
+    height: 9px;
+    background: #ffffff40;
+    transform: skew(-16deg);
+    margin: 6px 0;
+  }
+  #fuel {
+    height: 100%;
+    background: #57efff;
+  }
+  #toast {
+    top: 25%;
+    font-size: 30px;
+    text-shadow: 0 2px 6px #211435;
+    color: #eaff52;
+  }
+  #touch {
+    bottom: 4%;
+    width: 100%;
+    padding: 0 3%;
+    display: flex;
+    gap: 8px;
+  }
+  #touch button {
+    height: 68px;
+    width: min(20vw, 92px);
+    font-size: 22px;
+  }
+  #touch button:nth-child(3) {
+    margin-left: auto;
+  }
+  #touch button:last-child {
+    color: #69f9ff;
+  }
+  [hidden] {
+    display: none !important;
+  }
+  svg {
+    width: 22px;
+    vertical-align: middle;
+    fill: currentColor;
+  }
+  @media (max-width: 700px) {
+    #title {
+      top: 14%;
+    }
+    #best,
+    nav,
+    #hud {
+      top: 2%;
+    }
+    #hud {
+      font-size: 22px;
+    }
+    #speed {
+      font-size: 38px;
+    }
+  }
+  @media (max-height: 500px) {
+    #title {
+      top: 3%;
+    }
+    #menu {
+      bottom: 2%;
+    }
+    #help {
+      display: none;
+    }
+    #hud {
+      font-size: 18px;
+    }
+    #speed {
+      font-size: 30px;
+    }
+  }
 </style>
-<canvas id="sky"></canvas><div id="shade"></div>
-<div id="best"><small>PERSONAL BEST</small><span id="record">--:--.---</span><div id="cash"></div></div>
-<div id="title"><h1 id="logo">REDLINE</h1><div id="sub">SUNSET EXPRESS</div></div>
-<div id="menu"><button id="go">START RACE　➤</button><button id="shop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21V7l10-5 10 5v14h-3V9H5v12zm5-10h10v2H7zm0 4h10v2H7zm0 4h10v2H7z"/></svg> GARAGE</button><div id="help"></div></div>
-<div id="hud" hidden><small id="distance"></small><span id="clock"></span><br><span id="speed"></span> KM/H<div id="bar"><div id="fuel"></div></div><small>NITRO</small><div id="earned"></div></div>
-<nav><button id="raceGarage" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21V7l10-5 10 5v14h-3V9H5v12zm5-10h10v2H7zm0 4h10v2H7zm0 4h10v2H7z"/></svg> GARAGE</button><button id="audioBtn" aria-label="Toggle sound"><svg viewBox="0 0 24 24"><path d="M2 9h4l6-5v16l-6-5H2z"/><path id="waves" fill="none" stroke="currentColor" stroke-width="2" d="M15 8q4 4 0 8M18 5q7 7 0 14"/></svg></button><button id="pauseBtn" hidden aria-label="Pause">Ⅱ</button><button id="resetBtn" hidden aria-label="Restart">↻</button></nav>
-<div id="toast"></div><div id="touch" hidden><button data-key="a">◀</button><button data-key="d">▶</button><button data-key="s">BRAKE</button><button data-key=" ">NITRO</button></div>
-<link rel="stylesheet" href="garage.css?v=4">
+<link rel="stylesheet" href="race.css" />
+<canvas id="sky"></canvas>
+<div id="shade"></div>
+<div id="best">
+  <small>PERSONAL BEST</small><span id="record">--:--.---</span>
+  <div id="cash"></div>
+</div>
+<div id="title">
+  <h1 id="logo">REDLINE</h1>
+  <div id="sub">SUNSET EXPRESS</div>
+</div>
+<div id="menu">
+  <button id="go">START RACE　➤</button
+  ><button id="shop">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M2 21V7l10-5 10 5v14h-3V9H5v12zm5-10h10v2H7zm0 4h10v2H7zm0 4h10v2H7z"
+      />
+    </svg>
+    GARAGE
+  </button>
+  <div id="help"></div>
+</div>
+<div id="hud" hidden>
+  <small id="distance"></small><span id="clock"></span><br /><span
+    id="speed"
+  ></span>
+  KM/H
+  <div id="bar"><div id="fuel"></div></div>
+  <small>NITRO</small>
+  <div id="earned"></div>
+  <div id="combo" hidden>
+    <span id="mult"></span>
+    <div id="chain"></div>
+  </div>
+</div>
+<div id="raceInfo" hidden>
+  <div id="sector"></div>
+  <div id="route"><div id="progress"></div></div>
+  <div id="delta"></div>
+  <div id="draft"></div>
+</div>
+<div id="summary" hidden></div>
+<nav>
+  <button id="raceGarage" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M2 21V7l10-5 10 5v14h-3V9H5v12zm5-10h10v2H7zm0 4h10v2H7zm0 4h10v2H7z"
+      />
+    </svg>
+    GARAGE</button
+  ><button id="audioBtn" aria-label="Toggle sound">
+    <svg viewBox="0 0 24 24">
+      <path d="M2 9h4l6-5v16l-6-5H2z" />
+      <path
+        id="waves"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        d="M15 8q4 4 0 8M18 5q7 7 0 14"
+      />
+    </svg></button
+  ><button id="pauseBtn" hidden aria-label="Pause">Ⅱ</button
+  ><button id="resetBtn" hidden aria-label="Restart">↻</button>
+</nav>
+<div id="toast"></div>
+<div id="touch" hidden>
+  <button data-key="a">◀︎</button><button data-key="d">▶︎</button
+  ><button data-key="s">BRAKE</button><button data-key=" ">NITRO</button>
+</div>
+<link rel="stylesheet" href="garage.css?v=4" />
 <section id="garage" hidden>
-<header><button id="back">‹ BACK</button><div>REDLINE / GARAGE</div><div id="wallet"></div></header>
-<div id="rotate">BMW M4 <small>DRAG TO ROTATE</small><div id="rates">150 CR per 250 m · 100 CR per close pass<br>2,000 CR finish bonus</div></div>
-<div id="parts"><small id="stats"></small><div id="tabs"></div><div id="choices"></div><div id="spec"></div><button id="buy"></button></div>
+  <header>
+    <button id="back">‹ BACK</button>
+    <div>REDLINE / GARAGE</div>
+    <div id="wallet"></div>
+  </header>
+  <div id="rotate">
+    BMW M4 <small>DRAG TO ROTATE</small>
+    <div id="rates">
+      150 CR per 250 m · 100–500 CR per close pass<br />125 CR per ring · 2,000
+      CR finish bonus
+    </div>
+  </div>
+  <div id="parts">
+    <small id="stats"></small>
+    <div id="tabs"></div>
+    <div id="choices"></div>
+    <div id="spec"></div>
+    <button id="buy"></button>
+  </div>
 </section>
-<script type="module" src="game.js?v=4"></script>
+<script type="module" src="game.js?v=5"></script>
