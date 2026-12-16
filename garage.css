@@ -1,38 +1,254 @@
-#shop{transform:skew(-9deg);margin-left:12px;height:clamp(46px,7vh,74px);font-size:clamp(20px,3vh,30px);padding:0 22px;vertical-align:bottom;background:#241d3c}
-#cash,#earned,#wallet{color:#deff3c}#cash{font-size:18px}#earned{font-size:16px}
-#garage{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#0d0b20bb,transparent 60%);--panel:min(40vw,430px)}
-#garage button,#parts{pointer-events:auto}
-#garage header{display:flex;align-items:center;justify-content:space-between;padding:2vh 3vw;font-size:clamp(18px,3vw,32px)}
-#garage header button{padding:0 15px;font-size:18px}
-#parts{position:absolute;left:3vw;top:50%;transform:translateY(-45%);width:var(--panel);max-height:77%;overflow:auto;background:#121027f5;border:1px solid #ffffff24;border-radius:14px;padding:18px;touch-action:pan-y}
-#parts *{touch-action:pan-y}
-#tabs{display:flex;gap:5px;margin:14px 0}
-#tabs button{font: bold 11px Arial;flex:1;min-width:0;padding:0;height:36px}
-#garage button.active,#garage #buy{background:#deff3c;color:#191626}
-#choices{display:grid;gap:6px}
-#choices button{display:flex;align-items:center;padding:0 12px;gap:9px;font-size:19px;text-align:left}
-#choices button.selected{background:#342c50;border-color:#deff3c}
-#choices span{margin-left:auto;font: bold 12px Arial;color:#deff3c}
-#choices i{width:20px;height:20px;border-radius:50%}
-#spec{font:14px/1.4 Arial;color:#dad6ed;min-height:42px;margin:12px 0}
-#buy{width:100%;font-size:21px}
-#buy:disabled{opacity:.65;cursor:default}
-#rotate{position:absolute;bottom:6%;left:72%;transform:translateX(-50%);white-space:nowrap;text-align:center;font-size:23px}
-#rotate small{margin-top:7px}
-@media(max-width:700px) and (orientation:portrait){
-#go{width:51vw}#shop{width:34vw;padding:0}
-#parts{top:auto;bottom:1.5%;left:4%;width:92%;max-height:53%;transform:none;padding:12px}
-#rotate{left:50%;bottom:55%;font-size:18px}
-#choices button{height:39px;font-size:17px}
-#tabs{margin:7px 0}#spec{margin:6px 0;min-height:34px;font-size:12px}
-#garage header button{height:38px}
+#shop {
+  transform: skew(-9deg);
+  margin-left: 12px;
+  height: clamp(46px, 7vh, 74px);
+  font-size: clamp(20px, 3vh, 30px);
+  padding: 0 22px;
+  vertical-align: bottom;
+  background: #241d3c;
 }
-@media(max-height:530px){#parts{top:20%;transform:none;padding:9px}#garage header button{height:32px}#tabs button{font-size:9px}#rotate{bottom:2%}#shop{height:46px}#go{width:45vw}}
-#rates{font:13px/1.5 Arial;color:#e2dcee;margin-top:12px}
-@media(max-width:700px) and (orientation:portrait){#rotate{bottom:50%}#rates{font-size:12px;margin-top:7px}#parts{max-height:47%}}
-@media(max-height:600px){#rates{display:none}}
-#shop,#raceGarage{color:#15122a;background:#62edff;border:0;box-shadow:0 4px #247a99}
-#shop:hover,#raceGarage:hover{background:white}
-#shop svg,#raceGarage svg{margin:-3px 4px 0 0}
-#raceGarage{padding:0 13px}
-@media(max-width:480px){#raceGarage{font-size:16px;padding:0 8px}#raceGarage svg,#shop svg{width:17px;margin-right:1px}nav{gap:5px}nav button{height:40px;min-width:38px}}
+#cash,
+#earned,
+#wallet {
+  color: #deff3c;
+}
+#cash {
+  font-size: 18px;
+}
+#earned {
+  font-size: 16px;
+}
+#garage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, #0d0b20bb, transparent 60%);
+  --panel: min(40vw, 430px);
+}
+#garage button,
+#parts {
+  pointer-events: auto;
+}
+#garage header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2vh 3vw;
+  font-size: clamp(18px, 3vw, 32px);
+}
+#garage header button {
+  padding: 0 15px;
+  font-size: 18px;
+}
+#parts {
+  position: absolute;
+  left: 3vw;
+  top: 50%;
+  transform: translateY(-45%);
+  width: var(--panel);
+  max-height: 77%;
+  overflow: auto;
+  background: #121027f5;
+  border: 1px solid #ffffff24;
+  border-radius: 14px;
+  padding: 18px;
+  touch-action: pan-y;
+}
+#parts * {
+  touch-action: pan-y;
+}
+#tabs {
+  display: flex;
+  gap: 4px;
+  margin: 14px 0;
+}
+#tabs button {
+  font: clamp(12px, 1.5vw, 15px) r;
+  letter-spacing: 0.15px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  height: 36px;
+}
+#garage button.active,
+#garage #buy {
+  background: #deff3c;
+  color: #191626;
+}
+#choices {
+  display: grid;
+  gap: 6px;
+}
+#choices button {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  gap: 9px;
+  font-size: 19px;
+  text-align: left;
+}
+#choices button.selected {
+  background: #342c50;
+  border-color: #deff3c;
+}
+#choices span {
+  margin-left: auto;
+  font: bold 12px Arial;
+  color: #deff3c;
+}
+#choices i {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+#spec {
+  font: 14px/1.4 Arial;
+  color: #dad6ed;
+  min-height: 42px;
+  margin: 12px 0;
+}
+#buy {
+  width: 100%;
+  font-size: 21px;
+}
+#buy:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+#rotate {
+  position: absolute;
+  bottom: 6%;
+  left: 72%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  text-align: center;
+  font-size: 23px;
+}
+#rotate small {
+  margin-top: 7px;
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  #go {
+    width: 51vw;
+  }
+  #shop {
+    width: 34vw;
+    padding: 0;
+  }
+  #parts {
+    top: auto;
+    bottom: 1.5%;
+    left: 4%;
+    width: 92%;
+    max-height: 53%;
+    transform: none;
+    padding: 12px;
+  }
+  #rotate {
+    left: 50%;
+    bottom: 55%;
+    font-size: 18px;
+  }
+  #choices button {
+    height: 39px;
+    font-size: 17px;
+  }
+  #tabs {
+    margin: 7px 0;
+  }
+  #spec {
+    margin: 6px 0;
+    min-height: 34px;
+    font-size: 12px;
+  }
+  #garage header button {
+    height: 38px;
+  }
+}
+@media (max-height: 530px) {
+  #parts {
+    top: 20%;
+    transform: none;
+    padding: 9px;
+  }
+  #garage header button {
+    height: 32px;
+  }
+  #rotate {
+    bottom: 2%;
+  }
+  #shop {
+    height: 46px;
+  }
+  #go {
+    width: 45vw;
+  }
+}
+#rates {
+  font: 13px/1.5 Arial;
+  color: #e2dcee;
+  margin-top: 12px;
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  #rotate {
+    bottom: 50%;
+  }
+  #rates {
+    font-size: 12px;
+    margin-top: 7px;
+  }
+  #parts {
+    max-height: 47%;
+  }
+}
+@media (max-height: 600px) {
+  #rates {
+    display: none;
+  }
+}
+#shop,
+#raceGarage {
+  color: #15122a;
+  background: #62edff;
+  border: 0;
+  box-shadow: 0 4px #247a99;
+}
+#shop:hover,
+#raceGarage:hover {
+  background: white;
+}
+#shop svg,
+#raceGarage svg {
+  margin: -3px 4px 0 0;
+}
+#raceGarage {
+  padding: 0 13px;
+}
+@media (max-width: 480px) {
+  #raceGarage {
+    font-size: 16px;
+    padding: 0 8px;
+  }
+  #raceGarage svg,
+  #shop svg {
+    width: 17px;
+    margin-right: 1px;
+  }
+  nav {
+    gap: 5px;
+  }
+  nav button {
+    height: 40px;
+    min-width: 38px;
+  }
+}
+@media (max-width: 780px) {
+  #tabs button {
+    font-size: 12px;
+  }
+}
+@media (max-width: 350px), (max-height: 530px) {
+  #tabs button {
+    font-size: 10px;
+  }
+}

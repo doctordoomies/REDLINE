@@ -154,6 +154,7 @@ function resetCar(a, lane, z, speed, cooldown) {
     move: 0,
     wait: cooldown,
     braking: false,
+    spin: 0,
     dx: 0,
   })
 }
@@ -266,6 +267,7 @@ export function trafficStep(cars, dt, playerSpeed, playerX, random) {
     a.braking = change < -1.4
     a.v = Math.max(0, a.v + change * dt)
     if (gap < 8 && a.v > front.v) a.v = front.v
+    a.spin = (a.spin - (a.v * dt) / 0.36) % (Math.PI * 2)
     a.z += (a.v - playerSpeed) * dt
   }
   for (const a of cars) if (a.z < -16 || a.z > 400) spawn(cars, a, random)

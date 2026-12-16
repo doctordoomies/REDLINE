@@ -1,8 +1,14 @@
 import { powertrain } from './sound.js'
-import { makeCoupe } from './coupe.js?v=7'
-import { roadWorld, curveMaterial, tunnelLevel } from './highway.js?v=7'
+import { makeCoupe } from './coupe.js?v=8'
+import {
+  loadAsphalt,
+  roadWorld,
+  curveMaterial,
+  tunnelLevel,
+} from './highway.js?v=8'
 import { makeSky } from './sky.js'
-import { readParts } from './models.js'
+import { readParts } from './models.js?v=8'
+import { makeFleet } from './traffic.js?v=8'
 import { hourAt, skyLight, clockText, peakBonus } from './cycle.js'
 import {
   chassis,
@@ -11,13 +17,21 @@ import {
   setGrid,
   trafficStep,
   horizon,
-} from './drive.js?v=7'
+} from './drive.js?v=8'
 import { Run, sectors } from './race.js?v=7'
 import * as T from './three.js'
 import { mergeGeometries } from './utils.js'
-const modelFile = await fetch(new URL('./redline.glb', import.meta.url))
-if (!modelFile.ok) throw new Error('Could not load the car and bridge models')
-const part = readParts(await modelFile.arrayBuffer())
+async function loadModel(name, up) {
+  const response = await fetch(new URL(name, import.meta.url))
+  if (!response.ok) throw new Error('Could not load ' + name)
+  return readParts(await response.arrayBuffer(), up)
+}
+const [part, trafficPart, rimPart, asphalt] = await Promise.all([
+  loadModel('./redline.glb', 'Z'),
+  loadModel('./traffic.glb', 'Y'),
+  loadModel('./rims.glb', 'Z'),
+  loadAsphalt(),
+])
 const $ = (id) => document.getElementById(id),
   scene = new T.Scene(),
   cam = new T.PerspectiveCamera(59, 1, 0.08, 420),
@@ -30,7 +44,8 @@ const sky = makeSky($('sky'))
 const sun = new T.DirectionalLight(0xffdbb0, 2.1)
 sun.position.set(5, 8, -4)
 scene.add(sun)
-let seed = 7
+// Keep the original skyline layout independent of the road texture generator.
+let seed = 1679043122
 function rand() {
   return (seed = (seed * 16807) % 2147483647) / 2147483647
 }
@@ -59,8 +74,7 @@ function resize() {
 onresize = resize
 resize()
 let parts = []
-const lit = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.52 }),
-  flat = new T.MeshBasicMaterial({ vertexColors: true })
+const flat = new T.MeshBasicMaterial({ vertexColors: true })
 function add(geo, color, x = 0, y = 0, z = 0, rz = 0, ry = 0) {
   if (geo.index) geo = geo.toNonIndexed()
   geo.rotateZ(rz)
@@ -81,179 +95,12 @@ function bake(mat = flat) {
   parts = []
   return m
 }
-function shell(rows, c) {
-  let p = []
-  function ring([z, w, b, t]) {
-    return [
-      [-w * 0.87, b],
-      [-w, b + 0.07],
-      [-w, t - 0.07],
-      [-w * 0.81, t],
-      [w * 0.81, t],
-      [w, t - 0.07],
-      [w, b + 0.07],
-      [w * 0.87, b],
-    ].map(([x, y]) => [x, y, z])
-  }
-  let last
-  for (let row of rows) {
-    let next = ring(row)
-    if (last)
-      for (let i = 0; i < 8; i++) {
-        let j = (i + 1) % 8
-        p.push(
-          ...last[i],
-          ...next[j],
-          ...last[j],
-          ...last[i],
-          ...next[i],
-          ...next[j],
-        )
-      }
-    else
-      for (let i = 1; i < 7; i++) p.push(...next[0], ...next[i], ...next[i + 1])
-    last = next
-  }
-  for (let i = 1; i < 7; i++) p.push(...last[0], ...last[i + 1], ...last[i])
-  let geo = new T.BufferGeometry()
-  geo.setAttribute('position', new T.Float32BufferAttribute(p, 3))
-  geo.computeVertexNormals()
-  add(geo, c)
-}
-const dark = 0x101023
-function car(color, style = 0) {
-  let group = new T.Group()
-  shell(
-    [
-      [-2.36, 0.85, 0.21, 0.65],
-      [-1.65, 0.97, 0.16, 0.84],
-      [-0.55, 0.93, 0.16, 0.88],
-      [0.7, 0.94, 0.16, 0.91],
-      [1.53, 1, 0.16, 0.98],
-      [2.19, 0.97, 0.19, 0.96],
-      [2.36, 0.9, 0.24, 0.85],
-    ],
-    color,
-  )
-  shell(
-    [
-      [-1.18, 0.83, 0.79, 0.88],
-      [-0.36, 0.71, 0.84, 1.33],
-      [0.38, 0.715, 0.85, 1.365],
-      [0.79, 0.75, 0.86, 1.29],
-      [1.68, 0.85, 0.89, 0.99],
-    ],
-    0x211e39,
-  )
-  box(dark, 0, 1.35, 0.1, 1.22, 0.035, 0.88)
-  for (let s of [-1, 1]) {
-    box(color, s * 0.824, 1.14, 1.14, 0.1, 0.09, 1.05)
-    parts
-      .at(-1)
-      .translate(-s * 0.824, -1.14, -1.14)
-      .rotateX(0.34)
-      .translate(s * 0.79, 1.14, 1.14)
-    box(dark, s * 1.01, 1, -0.66, 0.26, 0.11, 0.22)
-
-    for (let z of [-1.52, 1.53]) {
-      add(
-        new T.CylinderGeometry(0.36, 0.36, 0.29, 24),
-        0x0b0913,
-        s * 0.883,
-        0.36,
-        z,
-        Math.PI / 2,
-      )
-      add(
-        new T.CylinderGeometry(0.265, 0.265, 0.3, 24),
-        0x444452,
-        s * 0.885,
-        0.36,
-        z,
-        Math.PI / 2,
-      )
-    }
-    box(dark, s * 0.6, 0.735, 2.33, 0.53, 0.165, 0.095, s * 0.06)
-    box(dark, s * 0.79, 0.385, 2.34, 0.145, 0.23, 0.06, -s * 0.22)
-  }
-  box(dark, 0, 0.23, 2.31, 1.72, 0.22, 0.13)
-  box(dark, 0, 0.958, 2.18, 1.77, 0.05, 0.16)
-  box(dark, 0, 0.516, 2.37, 0.59, 0.2, 0.035)
-  group.add(bake(lit))
-  for (let s of [-1, 1]) {
-    box(0xff143c, s * 0.612, 0.76, 2.389, 0.49, 0.047, 0.02, s * 0.07)
-    box(0xff6159, s * 0.705, 0.701, 2.39, 0.3, 0.028, 0.02, s * 0.07)
-    box(0xff143c, s * 0.85, 0.748, 2.39, 0.04, 0.09, 0.02)
-    box(0xff1833, s * 0.78, 0.405, 2.38, 0.17, 0.027, 0.02)
-    for (let x of [0.46, 0.615]) {
-      add(
-        new T.CylinderGeometry(0.071, 0.071, 0.18, 16).rotateX(Math.PI / 2),
-        0xaaa3ad,
-        s * x,
-        0.213,
-        2.36,
-      )
-      add(new T.CircleGeometry(0.055, 16), 0x090817, s * x, 0.213, 2.455)
-    }
-  }
-
-  group.add(bake())
-  if (style === 1) {
-    shell(
-      [
-        [-1.09, 0.82, 0.9, 0.98],
-        [-0.56, 0.75, 0.94, 1.52],
-        [1.67, 0.78, 0.916, 1.54],
-        [2.1, 0.86, 0.946, 1.19],
-      ],
-      0x1c2136,
-    )
-    box(color, 0, 1.534, 0.56, 1.29, 0.06, 2.31)
-    for (let s of [-1, 1])
-      box(color, 0.736 * s, 1.284, 1.846, 0.096, 0.59, 0.188, 0.1)
-    group.add(bake(lit))
-  } else if (style === 2) {
-    shell(
-      [
-        [-0.84, 0.82, 0.804, 1.34],
-        [-0.38, 0.89, 0.85, 1.866],
-        [2.1, 0.92, 0.92, 1.866],
-        [2.25, 0.9, 0.919, 1.72],
-      ],
-      color,
-    )
-    box(dark, 0, 1.372, 2.27, 1.57, 0.5, 0.06)
-    box(color, 0, 1.37, 2.301, 0.054, 0.53, 0.012)
-    group.add(bake(lit))
-  }
-  box(0xd4cbdc, 0, 0.52, 2.399, 0.43, 0.116, 0.019)
-  if (style === 1) box(0xff3650, 0, 0.785, 2.389, 0.83, 0.028, 0.017)
-  for (const sign of [-1, 1]) {
-    if (style === 2)
-      box(0xff282c, sign * 0.834, 1.215, 2.314, 0.042, 0.596, 0.016)
-    box(0x331c37, sign * 0.967, 0.188, 0, 0.09, 0.062, 2.24)
-    box(0x231635, sign * 0.948, 0.715, 0.561, 0.042, 0.028, 0.175)
-    box(0xecc592, sign * 0.69, 0.585, -2.365, 0.273, 0.046, 0.026)
-    for (const z of [-1.52, 1.53])
-      for (let j = 0; j < 3; j++)
-        add(
-          new T.BoxGeometry(0.012, 0.43, 0.039).rotateX((j * Math.PI) / 3),
-          0x9b93a5,
-          sign * 1.04,
-          0.36,
-          z,
-        )
-  }
-  group.add(bake())
-  scene.add(group)
-  return group
-}
-const coupe = makeCoupe(part),
+const coupe = makeCoupe(part, rimPart),
   player = coupe.car
 scene.add(player)
 let dynamics = chassis()
 const idle = chassis()
-const world = roadWorld(scene, { add, bake, box, random: rand }),
+const world = roadWorld(scene, { add, bake, box, random: rand, asphalt }),
   tiles = world.pieces
 function halo(color, x, y, z, w, h) {
   let c = document.createElement('canvas')
@@ -284,36 +131,9 @@ for (let s of [-1, 1]) {
   jets.push(halo(0x56dbff, s * 0.54, 0.22, 2.56, 0.66, 0.59))
   lights.push(halo(0xff1234, s * 0.65, 0.824, 2.45, 1.16, 0.4))
 }
-const indicator = new T.MeshBasicMaterial({ color: 0xffb300 })
-// Shared body buffers, lamp lenses and brake materials for the entire grid.
-const fleet = [],
-  signalLens = new T.BoxGeometry(0.24, 0.113, 0.03),
-  brakeLens = new T.BoxGeometry(0.88, 0.046, 0.028),
-  brakeLed = new T.MeshBasicMaterial({ color: 0xff2332 })
-const traffic = Array.from({ length: 16 }, (_, i) => {
-  const style = [0, 1, 0, 2, 0, 1, 0, 0][i % 8]
-  const m =
-    i < 8
-      ? car(
-          [
-            0xe8edf9, 0x2362b3, 0xe43d4c, 0xbdb8cd, 0x3d355b, 0x17aabb,
-            0xe78b33, 0x253453,
-          ][i % 8],
-          style,
-        )
-      : fleet[i - 8]
-  if (i < 8) fleet.push(m.clone())
-  else scene.add(m)
-  const light = new T.Mesh(signalLens, indicator)
-  const stop = new T.Mesh(brakeLens, brakeLed)
-  stop.position.set(
-    0,
-    style === 2 ? 1.67 : style === 1 ? 1.46 : 1.224,
-    style === 2 ? 2.296 : style === 1 ? 1.91 : 1.19,
-  )
-  m.add(light, stop)
-  return { m, light, stop }
-})
+const fleet = makeFleet(trafficPart, scene.fog)
+const traffic = fleet.traffic
+for (const a of traffic) scene.add(a.m)
 // A single instanced decal pass grounds nearby traffic and reflects its
 // taillights in the asphalt without sixteen dynamic lights or shadow maps.
 const contact = new T.InstancedMesh(
@@ -324,23 +144,26 @@ const contact = new T.InstancedMesh(
     depthWrite: false,
     vertexShader: `
       varying vec2 p;
-      varying float brake,fade;
+      varying float brake,fade,turn;
       void main(){
         p=position.xz;
         brake=instanceColor.r;
+        turn=instanceColor.g-instanceColor.b;
         vec4 view=modelViewMatrix*instanceMatrix*vec4(position,1.);
         fade=1.-smoothstep(45.,95.,-view.z);
         gl_Position=projectionMatrix*view;
       }`,
     fragmentShader: `
       varying vec2 p;
-      varying float brake,fade;
+      varying float brake,fade,turn;
       uniform float night;
       void main(){
         float shade=(1.-smoothstep(.83,1.65,abs(p.x)))*(1.-smoothstep(1.98,3.07,abs(p.y)));
         vec2 delta=vec2((abs(p.x)-.65)*2.62,(p.y-2.8)*.72);
-        float red=exp(-dot(delta,delta))*(.14+.36*night+.36*brake);
-        gl_FragColor=vec4(mix(vec3(.003,.002,.011),vec3(.75,.015,.022),red),fade*max(shade*.86,red));
+        float blink=max(0.,turn*sign(p.x));
+        float glow=exp(-dot(delta,delta))*min(.88,.14+.32*night+.39*brake+.26*blink);
+        vec3 tint=mix(vec3(.85,.006,.022),vec3(1.,.44,.008),blink);
+        gl_FragColor=vec4(mix(vec3(.003,.002,.011),tint,glow),fade*max(shade*.86,glow));
         #include <colorspace_fragment>
       }`,
   }),
@@ -778,7 +601,7 @@ box(0xeaff50, 0, 6.65, 0, 19.6, 0.12, 0.4)
 box(0xffffff, 0, 0.022, 0, 19, 0.02, 0.55)
 const finish = bake()
 scene.add(finish)
-import { garageUI } from './garage.js'
+import { garageUI } from './garage.js?v=8'
 const studio = new T.Scene(),
   lens = new T.PerspectiveCamera(36, 1, 0.1, 100)
 studio.background = new T.Color(0x19142c)
@@ -821,8 +644,17 @@ let tune,
   angle = -0.81,
   drag = null,
   returnMode,
-  showTime = 0
-const garage = garageUI($, (build) => {
+  showTime = 0,
+  focusWheel = false,
+  zoom = 0
+const garage = garageUI($, (build, tab) => {
+  focusWheel = tab === 'Rims'
+  if (focusWheel) {
+    const target = -1.32
+    angle =
+      target + Math.atan2(Math.sin(angle - target), Math.cos(angle - target))
+    idleRendered = false
+  }
   tune = build
   coupe.apply(build)
 })
@@ -849,6 +681,7 @@ $('shop').onclick = () => {
   player.visible = true
   player.rotation.set(0, angle, 0)
   exhaust(0)
+  zoom = 0
   garage.open()
   showTime = performance.now()
 }
@@ -862,6 +695,7 @@ $('back').onclick = () => {
 }
 renderer.domElement.onpointerdown = (e) => {
   if (mode === 'garage') {
+    focusWheel = false
     drag = e.clientX
     renderer.domElement.setPointerCapture(e.pointerId)
   }
@@ -878,16 +712,31 @@ function showroom(now, dt) {
   let w = innerWidth,
     h = innerHeight,
     tall = w <= 700 && h >= w
-  if (drag === null && now > showTime && !minimalMotion.matches)
+  const follow = minimalMotion.matches ? 1 : 1 - Math.exp(-10 * dt)
+  zoom += (Number(focusWheel) - zoom) * follow
+  if (focusWheel) angle += (-1.32 - angle) * follow
+  else if (drag === null && now > showTime && !minimalMotion.matches)
     angle -= dt * 0.19
   player.rotation.y = angle
   let offset = tall ? 0 : Math.min(0.4 * w, 430) / 2 + 0.03 * w
   lens.setViewOffset(w, h, -offset, tall ? h * 0.243 : 0, w, h)
   let range = Math.max(6.8, (9.8 * h) / (w - 2 * offset), tall ? 12 : 0)
+  // Center the right front wheel in the same viewport as the full car.
+  // Keep the body above the parts panel when the display is portrait.
+  const targetX = (0.99 * Math.cos(angle) - 1.48 * Math.sin(angle)) * zoom
+  const targetZ = (-0.99 * Math.sin(angle) - 1.48 * Math.cos(angle)) * zoom
+  const targetY = 0.68 - 0.25 * zoom
+  range +=
+    ((tall ? 5.15 : Math.max(2.7, (2.85 * h) / (w - 2 * offset))) - range) *
+    zoom
   studio.fog.near = range + 3
   studio.fog.far = range + 16
-  lens.position.set(0, 0.68 + range * 0.253, range)
-  lens.lookAt(0, 0.68, 0)
+  lens.position.set(
+    targetX,
+    targetY + range * (0.253 - 0.15 * zoom),
+    targetZ + range,
+  )
+  lens.lookAt(targetX, targetY, targetZ)
   renderer.render(studio, lens)
 }
 
@@ -988,7 +837,7 @@ function routeTile(m, i) {
   m.visible = at + 16 >= d - 10
   world.groves[i].visible = at < 1024 || (at >= 1824 && at < 1952) || at >= 3808
   structures[i].forEach((part, j) => {
-    part.visible = j === type && (j === 2 || m.visible)
+    part.visible = j === type && (j === 2 ? m.position.z < 55 : m.visible)
     part.position.z = m.position.z
   })
 }
@@ -1018,14 +867,14 @@ for (let k = 1; k <= 4; k++) {
   scene.add(gate)
   gates.push(gate)
 }
-const ghost = car(0x68ecff)
 const ghostMat = new T.MeshBasicMaterial({
   color: 0x55eaff,
   transparent: true,
   opacity: 0.24,
   depthWrite: false,
 })
-ghost.children.forEach((m) => (m.material = ghostMat))
+const ghost = new T.Mesh(fleet.ghostGeometry, ghostMat)
+scene.add(ghost)
 // Put the next boost ring in a lane with a clear predicted arrival window.
 const pickup = new T.Group()
 const rim = new T.Mesh(
@@ -1109,7 +958,8 @@ function raceView(light) {
   }
   gates.forEach((gate, i) => {
     gate.position.z = d - 1000 * (i + 1)
-    gate.position.x = horizon(d, -gate.position.z)
+    gate.visible = gate.position.z < 10 && gate.position.z > -310
+    if (gate.visible) gate.position.x = horizon(d, -gate.position.z)
   })
   $('shade').className = active
     ? hit > 1.3
@@ -1239,20 +1089,22 @@ function frame(now) {
   contact.count = 0
   contact.material.uniforms.night.value = night
   for (const a of traffic) {
-    a.m.visible = a.z < 218 && a.z > -5.7
+    fleet.update(a, d, day, night, time)
     if (!a.m.visible) continue
     a.m.position.set(a.x + horizon(d, a.z), 0, -a.z)
     a.m.rotation.y =
       -Math.atan2(a.dx, a.v) - Math.atan(horizon(d, a.z + 1) - horizon(d, a.z))
-    a.light.visible = a.z < 140 && !!a.signal && (time * 2.8) % 1 < 0.61
-    a.light.position.set(0.784 * a.signal, 0.784, 2.422)
-    a.stop.visible = a.braking
     if (a.z < 95) {
       a.m.updateMatrix()
       contact.setMatrixAt(contact.count, a.m.matrix)
+      const turn = a.m.material.uniforms.turn.value
       contact.setColorAt(
         contact.count,
-        stopTint.setRGB(Number(a.braking), 0, 0),
+        stopTint.setRGB(
+          Number(a.braking),
+          Math.max(0, turn),
+          Math.max(0, -turn),
+        ),
       )
       contact.count++
     }

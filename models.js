@@ -2,7 +2,7 @@ import * as T from './three.js'
 
 // The build exports one indexed primitive per part, with no transforms,
 // textures or dependencies. Read that small subset of GLB directly.
-export function readParts(buffer) {
+export function readParts(buffer, up = 'Z') {
   const file = new DataView(buffer)
   if (file.getUint32(0, true) !== 0x46546c67 || file.getUint32(4, true) !== 2)
     throw new Error('Expected a GLB 2.0 model library')
@@ -29,11 +29,10 @@ export function readParts(buffer) {
     mesh.setIndex(attribute(p.indices, 1))
     parts.set(name, mesh)
   }
-  // Undo the exporter's Z-up to Y-up conversion. Work on copies so the
-  // source buffer remains immutable across wheel, exhaust and bridge copies.
-  return (name) =>
-    parts
-      .get(name)
-      .toNonIndexed()
-      .rotateX(Math.PI / 2)
+  // Legacy Sculta parts use authoring coordinates in game. Blender bakes
+  // the new traffic kit directly in Three's Y-up frame. Keep the source immutable.
+  return (name) => {
+    const part = parts.get(name).toNonIndexed()
+    return up === 'Y' ? part : part.rotateX(Math.PI / 2)
+  }
 }

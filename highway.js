@@ -1,6 +1,6 @@
 import * as T from './three.js'
 import { fade } from './cycle.js'
-import { amplitude, wavelength } from './drive.js'
+import { amplitude, wavelength } from './drive.js?v=8'
 
 // Bend road vertices in the same local tangent frame used by the vehicles.
 const meters = { value: 0 }
@@ -38,17 +38,28 @@ export function tunnelLevel(d) {
     fade(3780, 3830, d)
   )
 }
-function roadSurface(random) {
-  const c = document.createElement('canvas')
-  c.width = c.height = 512
-  const g = c.getContext('2d'),
-    data = g.createImageData(512, 512)
-  for (let i = 0; i < data.data.length; i += 4) {
-    const shade = Math.floor(random() * 256)
-    data.data.set([shade, shade, shade, 255], i)
+// A single packed, mipmapped road map. The procedural fallback also works
+// on WebGL clients without a WebP decoder.
+export async function loadAsphalt() {
+  try {
+    return await new T.TextureLoader().loadAsync(
+      new URL('./asphalt.webp', import.meta.url).href,
+    )
+  } catch {
+    const data = new Uint8Array(256 * 256 * 4)
+    for (let i = 0; i < data.length; i += 4) {
+      const n = 64 + Math.random() * 128
+      data.set([128, n, 128, 255], i)
+    }
+    const texture = new T.DataTexture(data, 256, 256)
+    texture.generateMipmaps = true
+    texture.minFilter = T.LinearMipmapLinearFilter
+    texture.magFilter = T.LinearFilter
+    texture.needsUpdate = true
+    return texture
   }
-  g.putImageData(data, 0, 0)
-  const grain = new T.CanvasTexture(c)
+}
+function roadSurface(grain) {
   grain.wrapS = grain.wrapT = T.RepeatWrapping
   grain.anisotropy = 4
   const material = new T.ShaderMaterial({
@@ -82,12 +93,16 @@ function roadSurface(random) {
   float x=local.x, z=station-local.z;
   float u=abs(x),depth=max(0.,-local.z);
   vec2 uv=vec2(x,z);
-  float n=texture2D(grain,uv*vec2(.11,.126)).r-.5;
-  float wet=texture2D(grain,uv*vec2(.009,.034)).r-.5;
-  float ripple=texture2D(grain,uv*vec2(.002,.08)).r-.5;
+  // Metre-based station keeps asphalt locked to the world through chunk wraps.
+  // The second, stretched sample breaks up tile repetition in the reflections.
+  vec3 stone=texture2D(grain,uv/2.08).rgb-.5;
+  vec3 breakup=texture2D(grain,uv*vec2(.039,.061)).rgb-.5;
+  float n=stone.g*2.3+breakup.g*.63;
+  float wet=breakup.g*1.26;
+  float ripple=texture2D(grain,uv*vec2(.006,.119)).g*1.72-.86;
   float lanes=mod(x+2.,4.)-2.;
   float shade=smoothstep(.46,.98,abs(lanes))*(1.-smoothstep(1.,1.66,abs(lanes)));
-  vec3 road=vec3(.018,.016,.042)*(1.+n*.49+wet*.42-shade*.31);
+  vec3 road=vec3(.018,.016,.042)*(max(.28,1.+n*.78+wet*.35-shade*.32+stone.b*.6));
   float tunnel=smoothstep(985.,1020.,z)-smoothstep(1800.,1840.,z);
   float pink=smoothstep(3000.,3040.,z)-smoothstep(3780.,3810.,z);
   float dark=tunnel+pink;
@@ -99,7 +114,10 @@ function roadSurface(random) {
   float headlight=1.-smoothstep(spread*.4,spread,abs(dx-.71-depth*.035));
   float reach=smoothstep(1.55,6.,depth)*(1.-smoothstep(12.,39.,depth));
   road+=vec3(.132,.177,.235)*night*reach*headlight*(1.+wet*.48+n*.4);
-  float move=x+wet*.37+n*.22+ripple*.34;
+  float move=x+wet*.37+n*.22+ripple*.34+stone.r*.98;
+  // Tar seams run between pours. Worn wheel tracks reflect the sky more strongly.
+  float seam=stripe(abs(lanes)-1.78+breakup.r*.029,.014);
+  road*=1.-.34*seam;
   float fresnel=smoothstep(-4.,55.,depth);
   vec3 tint=mix(vec3(1.,.076,.17),vec3(.036,.61,1.),tunnel);
   vec3 glare=mix(vec3(1.,.23,.12),vec3(.42,.68,.98),day);
@@ -113,11 +131,11 @@ function roadSurface(random) {
   reflection+=vec3(1.,.59,.28)*exp(-abs(abs(move)-7.5)*2.4)*(.07+.06*cos(z*.196));
   reflection+=vec3(1.,.012,.023)*pool(abs(move-tail.x)-.64,local.z-3.)*tail.y;
   reflection+=vec3(.05,.5,1.)*pool(abs(move-tail.x)-.53,local.z-3.7)*tail.z;
-  road+=reflection*max(0.,.42+wet*.65+ripple*.92+n*.35);
+  road+=reflection*clamp(.36+shade*.16+wet*.72+ripple*.86+n*.34+stone.b*.66,.04,1.18);
   road+=mix(vec3(.046,.022,.075),vec3(.09,.133,.175),day)*fresnel*(1.-night*.56);
   float dash=stripe(mod(z+4.,8.)-4.,1.75);
   float marks=max(stripe(u-2.,.064),stripe(u-6.,.064))*dash;
-  road=mix(road,vec3(.87,.72,.82)*(.83+n*.4),marks);
+  road=mix(road,vec3(.87,.72,.82)*clamp(.82+n*.46,.44,1.),marks);
   road=mix(road,vec3(1.,.63,.2),max(stripe(u-9.37,.072),stripe(u-9.16,.025)));
   road+=vec3(1.,.62,.21)*stripe(mod(z+3.,6.)-3.,.079)*stripe(u-9.52,.058);
   road=mix(road,mist,1.-exp(-depth*depth*.000056));
@@ -126,10 +144,10 @@ function roadSurface(random) {
  }`,
   })
   const track = new T.Mesh(
-    new T.PlaneGeometry(20, 320, 1, 160).rotateX(-Math.PI / 2),
+    new T.PlaneGeometry(20, 310, 1, 155).rotateX(-Math.PI / 2),
     material,
   )
-  track.position.z = -140
+  track.position.z = -145
   return track
 }
 // Batches of textured high rises, with lit and dark floors on all sides.
@@ -174,34 +192,60 @@ function towers(random) {
       '#include <fog_fragment>\ngl_FragColor.a*=1.-smoothstep(105.,176.,vFogDepth);',
     )
   }
-  const block = new T.InstancedMesh(new T.BoxGeometry(), mat, 84)
-  const m = new T.Matrix4(),
-    tint = new T.Color()
-  for (let i = 0; i < 84; i++) {
-    const x = (i % 2 ? -1 : 1) * (39 + random() * 63),
-      z = (i % 42) * 8 - 75,
-      h = 16 + random() ** 2 * 58
-    m.makeScale(8 + random() * 11, h, 9 + random() * 10)
-    m.setPosition(x, h * 0.5 - 8, z)
-    block.setMatrixAt(i, m)
-    block.setColorAt(
-      i,
-      tint.setHSL(0.68 + random() * 0.27, 0.4, 0.67 + random() * 0.29),
+  const templates = Array.from({ length: 84 }, (_, i) => {
+    const x = (i % 2 ? -1 : 1) * (39 + random() * 63)
+    const h = 16 + random() ** 2 * 58
+    const shape = new T.Matrix4().makeScale(
+      8 + random() * 11,
+      h,
+      9 + random() * 10,
     )
+    shape.setPosition(x, h * 0.5 - 8, 0)
+    return {
+      shape,
+      color: new T.Color().setHSL(
+        0.68 + random() * 0.27,
+        0.4,
+        0.67 + random() * 0.29,
+      ),
+    }
+  })
+  const city = new T.InstancedMesh(new T.BoxGeometry(), mat, 52)
+  // Refill only when crossing an 8 m row. The fixed local bounds cover
+  // every arrangement. The camera never sees the unused half of the loop.
+  city.boundingSphere = new T.Sphere(new T.Vector3(0, 20, -104), 165)
+  let previous = -1
+  function update(d) {
+    city.position.z = d % 8
+    const row = Math.floor(d / 8)
+    if (row === previous) return
+    previous = row
+    for (let slot = 0; slot < city.count; slot++) {
+      const i = skylineIndex(row, slot)
+      const { shape, color } = templates[i]
+      shape.elements[14] = -204 + 8 * Math.floor(slot / 2)
+      city.setMatrixAt(slot, shape)
+      city.setColorAt(slot, color)
+    }
+    city.instanceMatrix.needsUpdate = true
+    city.instanceColor.needsUpdate = true
   }
-  block.computeBoundingSphere()
-  return block
+  return { city, update }
 }
-export function roadWorld(scene, { add, bake, box, random }) {
+// The 336 m loop has two towers at each station. Keep 26 rows in order
+// from the fog cutoff to the near plane, including a margin for camera yaw.
+export function skylineIndex(row, slot) {
+  return ((8 + Math.floor(slot / 2) + 42 - (row % 42)) % 42) + 42 * (slot % 2)
+}
+export function roadWorld(scene, { add, bake, box, random, asphalt }) {
   const groupMat = curveMaterial(
     new T.MeshBasicMaterial({ vertexColors: true }),
   )
   const treeMat = curveMaterial(new T.MeshBasicMaterial({ vertexColors: true }))
-  const surface = roadSurface(random)
+  const surface = roadSurface(asphalt)
   scene.add(surface)
-  const city = towers(random),
-    back = city.clone()
-  scene.add(city, back)
+  const { city, update: updateCity } = towers(random)
+  scene.add(city)
   const pieces = [],
     groves = []
   for (let k = 0; k < 10; k++) {
@@ -324,7 +368,7 @@ export function roadWorld(scene, { add, bake, box, random }) {
       // The bridge opens out onto the bay. Trees and skyline return in town.
       const bay = fade(1780, 2070, d) * (1 - fade(2940, 3150, d))
       city.material.opacity = (1 - bay) * (0.96 - 0.18 * day)
-      city.visible = back.visible = bay < 1
+      city.visible = bay < 1
       treeMat.color.setRGB(
         0.58 + 0.36 * day,
         0.14 + 0.8 * day,
@@ -339,8 +383,7 @@ export function roadWorld(scene, { add, bake, box, random }) {
         boost ? 0.9 : 0,
       )
       surface.material.uniforms.mist.value.copy(scene.fog.color)
-      city.position.z = (d % 336) - 193
-      back.position.z = city.position.z - 336
+      if (city.visible) updateCity(d)
     },
   }
 }

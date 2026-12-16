@@ -1,0 +1,9 @@
+# Wheel inserts. Z is the axle, positive outwards. Fit the 0.256 m inner
+# barrel radius and the existing 0.073 m hub. Copy each spoke radially.
+# Wide forged spoke with a machined relief along the face.
+bronze = extrude2d([(0.052,-0.031),(0.108,-0.024),(0.211,-0.029),(0.261,-0.053),(0.264,0.053),(0.211,0.029),(0.108,0.024),(0.052,0.031)],0.111,0.149) | bevel(vertical,0.005,segs=2) | bevel(top_rim,0.002,segs=2) | cut(extrude2d([(0.088,-0.009),(0.22,-0.014),(0.238,0),(0.22,0.014),(0.088,0.009)],0.141,0.162))
+inset = extrude2d([(0.092,-0.007),(0.219,-0.012),(0.235,0),(0.219,0.012),(0.092,0.007)],0.14,0.142)
+# Swept ventilation blades. The stepped ring leaves the brake rotor exposed.
+turbine = extrude2d([(0.052,-0.012),(0.198,0.011),(0.261,0.004),(0.249,0.079),(0.209,0.063),(0.135,0.048),(0.051,0.012)],0.112,0.149) | bevel(vertical,0.004,segs=2) | bevel(top_rim,0.002,segs=2)
+rimband = revolve([(0.205,0.142),(0.256,0.14),(0.268,0.147),(0.26,0.157),(0.216,0.157),(0.205,0.152),(0.205,0.142)],segs=48) | smooth(angle=40)
+stripe = pipe(0.25,0.243,0.002,segs=48,z0=0.156)

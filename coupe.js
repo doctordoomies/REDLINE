@@ -94,7 +94,7 @@ function enamel(color, glass = false) {
  }`,
   })
 }
-export function makeCoupe(part) {
+export function makeCoupe(part, rimPart) {
   const car = new T.Group(),
     body = new T.Group(),
     wing = new T.Group(),
@@ -448,6 +448,11 @@ export function makeCoupe(part) {
     }
   }
   box(black, 0, 0.168, -2.289, 1.877, 0.068, 0.192)
+  // Recessed liners stop light and the opposite brake assembly showing
+  // through the axle opening, even at full lift and lock.
+  for (const z of [-1.48, 1.48]) {
+    box(black, 0, 0.483, z, 1.276, 0.655, 0.94)
+  }
   flush(body)
   for (const s of [-1, 1]) {
     add(black, part('stand'), s * 0.568, 0.985, 1.977)
@@ -470,16 +475,30 @@ export function makeCoupe(part) {
   wheelPart('caliper', caliper)
   flush(axle)
   wheelPart('tire', rubber)
-  wheelPart('barrel', graphite)
-  wheelPart('bead', silver)
   wheelPart('rotor', steel)
-  wheelPart('hub', graphite)
-  for (let i = 0; i < 5; i++) {
-    const angle = i * Math.PI * 0.4
-    wheelPart('fork', graphite, angle)
-    wheelPart('facet', silver, angle)
-    wheelPart('lug', silver, angle + 0.6)
+  // Two raised sidewall ribs and the stepped brake disc share existing batches.
+  for (const radius of [0.286, 0.313]) {
+    add(
+      rubber,
+      new T.TorusGeometry(radius, 0.0021, 4, 48),
+      0.137,
+      0,
+      0,
+      0,
+      Math.PI / 2,
+    )
   }
+  add(
+    black,
+    new T.CylinderGeometry(0.103, 0.103, 0.025, 28),
+    0.075,
+    0,
+    0,
+    0,
+    0,
+    Math.PI / 2,
+  )
+  add(steel, new T.RingGeometry(0.081, 0.089, 28), 0.088, 0, 0, 0, Math.PI / 2)
   add(
     black,
     new T.CylinderGeometry(0.036, 0.036, 0.046, 24),
@@ -490,8 +509,53 @@ export function makeCoupe(part) {
     0,
     Math.PI / 2,
   )
-  add(silver, new T.CircleGeometry(0.023, 16), 0.166, 0, 0, 0, Math.PI / 2)
   flush(wheel)
+  // Build only designs the player has seen. The four mounts share both
+  // material batches, and swapping faces never touches the tire or brake.
+  const faces = new Map()
+  function face(style) {
+    if (faces.has(style)) return faces.get(style)
+    const set = new T.Group()
+    const main =
+      style === 1
+        ? swatch(0xdd8538, 0.29, 0.38)
+        : style === 2
+          ? swatch(0xfff9ed, 0.34, 0.16)
+          : graphite
+    const accent = style === 1 ? graphite : style === 2 ? caliper : silver
+    const insert = (key, mat, angle = 0) =>
+      add(
+        mat,
+        rimPart(key)
+          .rotateZ(angle)
+          .rotateY(Math.PI / 2),
+      )
+    wheelPart('barrel', main)
+    wheelPart('bead', style ? main : accent)
+    wheelPart('hub', main)
+    for (let i = 0; i < 5; i++)
+      wheelPart('lug', accent, i * Math.PI * 0.4 + 0.6)
+    if (style === 2) {
+      for (let i = 0; i < 10; i++) insert('turbine', main, i * Math.PI * 0.2)
+      insert('rimband', main)
+      insert('stripe', accent)
+    } else if (style === 1) {
+      for (let i = 0; i < 6; i++) {
+        insert('bronze', main, (i * Math.PI) / 3)
+        insert('inset', accent, (i * Math.PI) / 3)
+      }
+    } else {
+      for (let i = 0; i < 5; i++) {
+        wheelPart('fork', main, i * Math.PI * 0.4)
+        wheelPart('facet', accent, i * Math.PI * 0.4)
+      }
+    }
+    add(accent, new T.CircleGeometry(0.023, 16), 0.166, 0, 0, 0, Math.PI / 2)
+    flush(set)
+    faces.set(style, set)
+    return set
+  }
+  let fitted
   for (let s of [-1, 1])
     for (let z of [-1.48, 1.48]) {
       const mount = axle.clone(),
@@ -546,6 +610,17 @@ export function makeCoupe(part) {
   gradient.addColorStop(1, '#06031000')
   sc.fillStyle = gradient
   sc.fillRect(0, 0, 128, 128)
+  // Bake a contact lobe beneath each tire into the same shadow texture.
+  for (const side of [-1, 1])
+    for (const end of [-1, 1]) {
+      const x = 64 + (side * 0.874 * 128) / 3.82,
+        y = 64 + (end * 1.48 * 128) / 6.9
+      const patch = sc.createRadialGradient(x, y, 2, x, y, 9)
+      patch.addColorStop(0, '#030210')
+      patch.addColorStop(1, '#03021000')
+      sc.fillStyle = patch
+      sc.fillRect(x - 10, y - 10, 20, 20)
+    }
   const shadow = new T.Mesh(
     new T.PlaneGeometry(3.82, 6.9),
     new T.MeshBasicMaterial({
@@ -565,6 +640,16 @@ export function makeCoupe(part) {
       paint.uniforms.base.value.setHex(build.paint)
       wing.visible = !!build.Aero
       body.position.y = build.height
+      const style = build.Rims ?? 0
+      if (fitted !== style) {
+        const design = face(style)
+        for (const wheel of wheels) {
+          if (wheel.face) wheel.rim.remove(wheel.face)
+          wheel.face = design.clone()
+          wheel.rim.add(wheel.face)
+        }
+        fitted = style
+      }
     },
     pose(state, travel, night, daylight = 0) {
       for (let { mount, rim } of wheels) {

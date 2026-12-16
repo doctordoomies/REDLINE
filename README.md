@@ -2,7 +2,7 @@
 
 [Play the game](https://redline-sunset-7x42.doctordoomies.chatgpt.site)
 
-Race a stylized BMW M4 through 5 km of traffic. Close passes recharge nitro. Earn credits and customize the engine, ride height, nitro, wing and paint in the garage.
+Race a stylized BMW M4 through 5 km of traffic. Close passes recharge nitro. Earn credits and customize the engine, ride height, nitro, wing, rims and paint in the garage.
 
 ## Run locally
 
@@ -14,6 +14,8 @@ From the repository root, run `python3 -m http.server 8000` and open http://loca
 - Brake with S or Down. Hold Space or Shift for nitro.
 - Press P or Escape to pause. Open Garage to preview and equip parts.
 - On touchscreens, use the on-screen buttons.
+
+Open **Garage → Rims** to inspect the M4's front wheel. Preview Forged bronze (1,200 CR) or Polar turbine (1,600 CR). Drag the car to return to the full view. Both designs keep the factory handling. Once purchased, a set can be refitted free.
 
 Progress and personal bests are saved in browser storage for each site separately.
 
@@ -34,7 +36,7 @@ The orange section of the route marks Harbor Bridge. From 2 to 3 km (17:00–20:
 
 ## Driving and traffic
 
-Watch for amber turn signals before passing. Traffic can change lanes to overtake and will cancel a move if the gap closes. Amber arrows at the edges of the screen show nearby traffic alongside the car. After hitting a slower car, steer around it before using nitro.
+Watch for amber turn signals before passing. Traffic can change lanes to overtake and will cancel a move if the gap closes. A coupe with round lamps, a wagon with a light bar and a two-tone van with upright lamps share the road. Red brake lights and amber signals reflect on the asphalt. Amber arrows at the edges of the screen show nearby traffic alongside the car. After hitting a slower car, steer around it before using nitro.
 
 The highway bends through two tunnels and a bridge. Steer gently into the bend at high speed. Steering response depends on ride height, braking and the rear wing. The gearbox shifts automatically.
 
@@ -42,6 +44,8 @@ Run all mechanics tests with Node.js 24 using `node --test *.test.mjs`.
 
 
 ## Rebuilding the 3D parts
+
+See [Vehicle and road assets](tools/ASSETS.md) for the traffic bodies, levels of detail, rim designs, asphalt and Blender checks.
 
 The M4 and bridge use 24 original parts in `redline.glb`. The car body, glazing and track are built in Three.js. The Sculta source in `tools/redline.sculta` defines the wheel assembly, exhausts, aero, grille, ducts, mirrors and bridge castings. Each part is modeled once and reused by the game.
 
