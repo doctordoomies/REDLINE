@@ -224,7 +224,8 @@
     }
   }
 </style>
-<link rel="stylesheet" href="race.css" />
+<link rel="preload" href="redline.glb" as="fetch" crossorigin />
+<link rel="stylesheet" href="race.css?v=7" />
 <canvas id="sky"></canvas>
 <div id="shade"></div>
 <div id="best">
@@ -264,6 +265,7 @@
 <div id="raceInfo" hidden>
   <div id="sector"></div>
   <div id="route"><div id="progress"></div></div>
+  <div id="solar"></div>
   <div id="delta"></div>
   <div id="draft"></div>
 </div>
@@ -324,4 +326,4 @@
     <button id="buy"></button>
   </div>
 </section>
-<script type="module" src="game.js?v=6"></script>
+<script type="module" src="game.js?v=7"></script>

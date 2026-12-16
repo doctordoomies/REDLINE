@@ -1,3 +1,4 @@
+import { hourAt, peakBonus, sunsetPower } from './cycle.js'
 // Longitudinal speed and lane offset are in metres/second and metres.
 // Render the road in the local tangent frame so the physics never needs
 // to reconstruct a lane from projected screen coordinates.
@@ -60,14 +61,18 @@ export function drive(
   const response = (brake ? 8.5 : 11.8) * grip
   let lateral = clamp((lateralTarget - side) * response, -68 * grip, 68 * grip)
   let vx = side + lateral * dt
-  const vmax = tune.top - 19 - (tune.Nitro === 2 ? 5 : 0)
+  // Only the player's engine changes. Traffic, braking, the race timer,
+  // and resource consumption always use the normal fixed timestep.
+  const sunset = sunsetPower(hourAt(d))
+  const scale = 1 + peakBonus * sunset
+  const vmax = (tune.top - 19 - (tune.Nitro === 2 ? 5 : 0)) * scale
   const power =
     tune.Engine === 1
       ? 5.4 * clamp((speed - 17) / 14, 0, 1)
       : tune.Engine === 2
         ? 6.7 - 4.1 * clamp(speed / 37, 0, 1)
         : 0
-  const torque = 13.1 + power - 9.7 * (speed / vmax) ** 1.5
+  const torque = 13.1 + 6 * sunset + power - 9.7 * (speed / vmax) ** 1.5
   if (speed > ratios[state.gear] + 0.25 && state.gear < 8) {
     state.gear++
     state.shift = 0.105
@@ -79,14 +84,14 @@ export function drive(
   let ax = brake
     ? -31
     : boost
-      ? 23 + power + (tune.Nitro === 2 ? 6 : 0)
+      ? 23 + 6 * sunset + power + (tune.Nitro === 2 ? 6 : 0)
       : speed > vmax
         ? -9
         : torque * (state.shift > 0 ? 0.25 : 1)
   if (draft && !brake && !boost && speed < vmax + 3) ax += 4
   // Rolling and cornering loss grow with slip angle.
   ax -= Math.abs(vx * turn) * 0.13 + Math.abs(load) * 0.065
-  let v = clamp(speed + ax * dt, 0, tune.top)
+  let v = clamp(speed + ax * dt, 0, tune.top * scale)
   if (!boost && !brake && speed <= vmax && !draft) v = Math.min(vmax, v)
   let nx = x + vx * dt
   state.scrub = Math.max(0, state.scrub - dt)

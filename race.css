@@ -151,3 +151,57 @@
 #touch button[data-key='d'] {
   font-family: Arial, sans-serif;
 }
+#solar {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #fff5dd;
+  font:
+    800 12px/1.3 Arial,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 1.2px;
+  background: #140f32b0;
+  padding: 4px 11px;
+  margin: 0 0 4px;
+  white-space: pre;
+  transform: skew(-9deg);
+  border-left: 3px solid #69deff;
+}
+#solar.active {
+  background: linear-gradient(115deg, #ff8357, #ffd570);
+  border-color: #ff244d;
+  color: #270e31;
+  text-shadow: none;
+  box-shadow: 0 0 18px #ff753355;
+}
+#route:before {
+  content: '';
+  position: absolute;
+  inset: 0 40%;
+  z-index: -1;
+  background: #ff9357;
+}
+@media (max-width: 850px), (max-height: 520px) {
+  #solar {
+    font-size: 10px;
+    letter-spacing: 0.35px;
+    padding: 3px 6px;
+  }
+  #sector {
+    font-size: clamp(10px, 3.2vw, 16px);
+    letter-spacing: 0.55px;
+  }
+}
+@media (max-height: 520px) {
+  #toast {
+    top: 35%;
+  }
+  #draft,
+  #delta {
+    font-size: 11px;
+  }
+  #sector {
+    font-size: 12px;
+  }
+}

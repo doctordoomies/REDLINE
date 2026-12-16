@@ -1,4 +1,5 @@
 import * as T from './three.js'
+import { fade } from './cycle.js'
 import { amplitude, wavelength } from './drive.js'
 
 // Bend road vertices in the same local tangent frame used by the vehicles.
@@ -28,103 +29,14 @@ export function curveMaterial(m) {
   }
   return m
 }
-const smooth = (x) => {
-  x = Math.min(1, Math.max(0, x))
-  return x * x * (3 - 2 * x)
-}
-export function nightLevel(d) {
+// Local tunnel exposure is independent of the time of day.
+export function tunnelLevel(d) {
   return (
-    smooth((d - 960) / 60) -
-    smooth((d - 1790) / 50) +
-    smooth((d - 2980) / 62) -
-    smooth((d - 3780) / 50)
+    fade(960, 1020, d) -
+    fade(1790, 1840, d) +
+    fade(2980, 3042, d) -
+    fade(3780, 3830, d)
   )
-}
-export function paintedSky(canvas, w, h, random) {
-  const g = canvas.getContext('2d')
-  const scale = Math.min(1.5, devicePixelRatio)
-  canvas.width = w * scale
-  canvas.height = h * scale
-  g.scale(scale, scale)
-  let grad = g.createLinearGradient(0, 0, 0, h * 0.494)
-  ;[
-    '#100e35',
-    '#29205e',
-    '#652979',
-    '#be4175',
-    '#ff7259',
-    '#ffbe6a',
-    '#ffd99e',
-  ].forEach((v, i) => grad.addColorStop(i / 6, v))
-  g.fillStyle = grad
-  g.fillRect(0, 0, w, h)
-  const x = w * 0.485,
-    y = h * 0.392,
-    r = Math.min(h * 0.116, w * 0.224)
-  function aura(cx, cy, r, col) {
-    const glow = g.createRadialGradient(cx, cy, 0, cx, cy, r)
-    glow.addColorStop(0, col)
-    glow.addColorStop(1, '#ff733000')
-    g.fillStyle = glow
-    g.fillRect(cx - r, cy - r, r * 2, r * 2)
-  }
-  for (let i = 0; i < w * 0.31; i++) {
-    let a = random() * w,
-      b = random() * h * 0.32
-    g.fillStyle = 'rgba(255,226,242,' + random() * 0.7 + ')'
-    g.fillRect(a, b, random() * 1.9 + 0.3, 1.3)
-  }
-  aura(x, y, r * 3.5, '#ff7337c7')
-  aura(x, y, r * 1.65, '#fff6a9ee')
-  for (let i = 0; i < 70; i++) {
-    let tx = random() * w,
-      ty = (0.16 + random() * 0.235) * h
-    const length = (0.015 + random() * 0.24) * w
-    g.fillStyle = i % 2 ? '#ffbc861d' : '#ff88b523'
-    g.beginPath()
-    g.moveTo(tx - length, ty)
-    for (let j = -5; j < 6; j++)
-      g.lineTo(
-        tx + (length * j) / 6,
-        ty - h * 0.008 * random() * (1 - Math.abs(j) / 6),
-      )
-    g.lineTo(tx + length, ty)
-    g.fill()
-  }
-  g.save()
-  g.beginPath()
-  g.arc(x, y, r, 0, Math.PI * 2)
-  g.clip()
-  grad = g.createLinearGradient(0, y - r, 0, y + r)
-  grad.addColorStop(0, '#ffffdb')
-  grad.addColorStop(0.5, '#fff992')
-  grad.addColorStop(1, '#ff8163')
-  g.fillStyle = grad
-  g.fillRect(0, y - r, w, r * 0.82)
-  for (let i = 0; i < 11; i++)
-    g.fillRect(0, y + r * (i * 0.115 - 0.18), w, r * (0.105 - i * 0.007))
-  g.restore()
-  for (let j = 0; j < 3; j++) {
-    g.fillStyle = ['#ec777a', '#b14b77', '#652d67'][j]
-    g.beginPath()
-    g.moveTo(0, h)
-    for (let i = 0; i < w + 9; i += 8) {
-      let height = Math.min(1, (Math.abs(i - x) / w) * 3)
-      g.lineTo(
-        i,
-        h *
-          (0.454 +
-            j * 0.029 -
-            (0.061 +
-              0.034 * Math.sin(i * 0.029 + j * 3) +
-              0.021 * Math.sin(0.073 * i) +
-              0.019 * random()) *
-              height),
-      )
-    }
-    g.lineTo(w, h)
-    g.fill()
-  }
 }
 function roadSurface(random) {
   const c = document.createElement('canvas')
@@ -145,6 +57,7 @@ function roadSurface(random) {
       grain: { value: grain },
       tail: { value: new T.Vector3() },
       mist: { value: new T.Color(0xff966b) },
+      sky: { value: new T.Vector3() },
     },
     vertexShader:
       bend +
@@ -158,7 +71,7 @@ function roadSurface(random) {
     fragmentShader: `
  uniform float station;
  uniform sampler2D grain;
- uniform vec3 tail,mist;
+ uniform vec3 tail,mist,sky;
  varying vec3 local;
  float stripe(float x,float w){
    float aa=clamp(fwidth(x)*.68,.002,.4);
@@ -178,17 +91,30 @@ function roadSurface(random) {
   float tunnel=smoothstep(985.,1020.,z)-smoothstep(1800.,1840.,z);
   float pink=smoothstep(3000.,3040.,z)-smoothstep(3780.,3810.,z);
   float dark=tunnel+pink;
+  float day=sky.x*(1.-dark), night=max(dark,sky.y);
+  road*=1.+day*1.52-night*.27;
+  // Cool overlapping dipped beams. Evaluate in road space to follow bends.
+  float spread=.94+depth*.184;
+  float dx=abs(x-tail.x);
+  float headlight=1.-smoothstep(spread*.4,spread,abs(dx-.71-depth*.035));
+  float reach=smoothstep(1.55,6.,depth)*(1.-smoothstep(12.,39.,depth));
+  road+=vec3(.132,.177,.235)*night*reach*headlight*(1.+wet*.48+n*.4);
   float move=x+wet*.37+n*.22+ripple*.34;
   float fresnel=smoothstep(-4.,55.,depth);
   vec3 tint=mix(vec3(1.,.076,.17),vec3(.036,.61,1.),tunnel);
+  vec3 glare=mix(vec3(1.,.23,.12),vec3(.42,.68,.98),day);
+  glare=mix(glare,vec3(.15,.23,.65),night);
   vec3 reflection=tint*exp(-abs(abs(move)-9.)*.94)*.22;
-  reflection+=vec3(1.,.23,.12)*exp(-abs(move-cameraPosition.x*.45)*.41)*(.146+.26*fresnel)*(1.-dark);
+  reflection+=glare*exp(-abs(move-cameraPosition.x*.45)*.41)*(.146+.26*fresnel)*(1.-dark)*(1.+sky.z*.34);
+  float poolLight=pow(max(0.,cos(z*.19635)),3.);
+  reflection+=vec3(.43,.55,1.)*night*(1.-dark)*poolLight*exp(-abs(u-6.3)*.45)*.36;
+  reflection+=vec3(1.,.15,.015)*sky.z*exp(-abs(abs(move)-6.)*1.2)*.17;
   reflection+=vec3(.69,.45,.85)*exp(-abs(abs(move)-3.)*2.)*(.1+.1*cos(z*.78))*dark;
   reflection+=vec3(1.,.59,.28)*exp(-abs(abs(move)-7.5)*2.4)*(.07+.06*cos(z*.196));
   reflection+=vec3(1.,.012,.023)*pool(abs(move-tail.x)-.64,local.z-3.)*tail.y;
   reflection+=vec3(.05,.5,1.)*pool(abs(move-tail.x)-.53,local.z-3.7)*tail.z;
   road+=reflection*max(0.,.42+wet*.65+ripple*.92+n*.35);
-  road+=vec3(.046,.022,.075)*fresnel;
+  road+=mix(vec3(.046,.022,.075),vec3(.09,.133,.175),day)*fresnel*(1.-night*.56);
   float dash=stripe(mod(z+4.,8.)-4.,1.75);
   float marks=max(stripe(u-2.,.064),stripe(u-6.,.064))*dash;
   road=mix(road,vec3(.87,.72,.82)*(.83+n*.4),marks);
@@ -270,22 +196,55 @@ export function roadWorld(scene, { add, bake, box, random }) {
   const groupMat = curveMaterial(
     new T.MeshBasicMaterial({ vertexColors: true }),
   )
+  const treeMat = curveMaterial(new T.MeshBasicMaterial({ vertexColors: true }))
   const surface = roadSurface(random)
   scene.add(surface)
   const city = towers(random),
     back = city.clone()
   scene.add(city, back)
-  const pieces = []
+  const pieces = [],
+    groves = []
   for (let k = 0; k < 10; k++) {
     for (let s of [-1, 1]) {
       for (let i = 0; i < 8; i++) {
         const z = 4 * i - 14
         box(0x191733, s * 10, 0.417, z, 0.52, 0.86, 4.02)
+        box(0x3e3057, s * 11.01, -0.065, z, 2.15, 0.23, 4.02)
+        box(0x30203e, s * 11.57, 0.27, z, 0.58, 0.69, 4.02)
+        box(0xfd7d66, s * 11.57, 0.62, z, 0.59, 0.055, 4.02)
         box(0x573357, s * 9.71, 0.358, z, 0.04, 0.099, 4.02)
         box(0xff365c, s * 9.71, 0.733, z, 0.044, 0.069, 4.02)
         box(0xf8a66d, s * 10, 0.86, z, 0.53, 0.045, 4.02)
         box(0x473051, s * 9.69, 0.44, z, 0.06, 0.87, 0.094)
         if (i % 2 === 0) box(0xffdb99, s * 9.625, 0.53, z, 0.08, 0.089, 0.25)
+      }
+      box(0x1e1734, s * 10.32, 4.75, 0, 0.134, 9.5, 0.15)
+      box(0x1e1734, s * 9.11, 9.83, 0, 2.56, 0.14, 0.19, -s * 0.29)
+      box(0x211935, s * 7.53, 10.18, 0, 0.88, 0.19, 0.39)
+      box(0xffe4af, s * 7.53, 10.08, 0, 0.836, 0.063, 0.34)
+    }
+    const tile = bake(groupMat)
+    for (const s of [-1, 1]) {
+      // Low embankments keep the palms rooted even when the camera rolls.
+      for (let i = 0; i < 4; i++) {
+        const z = i * 8 - 12
+        box(0x284353, s * 28.6, -0.548, z, 36.8, 1.07, 8.045)
+        box(0x615477, s * 12.5, 0.06, z, 2.76, 0.134, 8.02)
+        box(0x254654, s * 17, 0.353, z, 6.8, 0.724, 8.03)
+        for (let j = 0; j < 4; j++) {
+          const t = i * 4 + j + k * 16
+          add(
+            new T.IcosahedronGeometry(0.91 + 0.44 * Math.cos(t * 77), 0).scale(
+              1.46,
+              1,
+              1.58,
+            ),
+            j % 2 ? 0x234c50 : 0x254557,
+            s * (14 + Math.sin(t * 1.3)),
+            0.68,
+            z - 3 + j * 2,
+          )
+        }
       }
       // Curved, feathered palm fronds as inexpensive tapered ribbons.
       for (let i = 0; i < 2; i++) {
@@ -295,7 +254,7 @@ export function roadWorld(scene, { add, bake, box, random }) {
         const lean = s * (random() - 0.7) * 0.15
         add(
           new T.CylinderGeometry(0.135, 0.29, h * 1.05, 7),
-          0x19132e,
+          0x432b44,
           x - Math.sin(lean) * h * 0.5,
           h * 0.49,
           z,
@@ -348,20 +307,31 @@ export function roadWorld(scene, { add, bake, box, random }) {
         const geo = new T.BufferGeometry()
         geo.setAttribute('position', new T.Float32BufferAttribute(p, 3))
         geo.computeVertexNormals()
-        add(geo, 0x16122e)
+        add(geo, 0x184146)
       }
-      box(0x1e1734, s * 10.32, 4.75, 0, 0.134, 9.5, 0.15)
-      box(0x1e1734, s * 9.11, 9.83, 0, 2.56, 0.14, 0.19, -s * 0.29)
-      box(0x211935, s * 7.53, 10.18, 0, 0.88, 0.19, 0.39)
-      box(0xffe4af, s * 7.53, 10.08, 0, 0.836, 0.063, 0.34)
     }
-    const tile = bake(groupMat)
+    const grove = bake(treeMat)
+    tile.add(grove)
+    groves.push(grove)
     scene.add(tile)
     pieces.push(tile)
   }
   return {
     pieces,
-    update(d, x, brake, boost) {
+    groves,
+    update(d, x, brake, boost, { day, night, power }) {
+      surface.material.uniforms.sky.value.set(day, night, power)
+      // The bridge opens out onto the bay. Trees and skyline return in town.
+      const bay = fade(1780, 2070, d) * (1 - fade(2940, 3150, d))
+      city.material.opacity = (1 - bay) * (0.96 - 0.18 * day)
+      city.visible = back.visible = bay < 1
+      treeMat.color.setRGB(
+        0.58 + 0.36 * day,
+        0.14 + 0.8 * day,
+        0.48 + 0.38 * day,
+      )
+      groupMat.color.setRGB(1 + day * 0.5, 1 + day * 0.88, 1 + day * 0.65)
+      city.material.color.setRGB(1 + day, 1 + day * 1.6, 1 + day * 1.6)
       meters.value = d
       surface.material.uniforms.tail.value.set(
         x,

@@ -19,6 +19,12 @@ Progress and personal bests are saved in browser storage for each site separatel
 
 Three.js and Barlow Condensed are bundled with their respective license files.
 
+## Sunrise to sunrise
+
+One 5 km race covers a full day. The clock follows distance, so every driver reaches sunset at the same point and pausing or visiting the garage freezes the cycle. Daylight, dusk, moonlight, headlamps and tunnel lighting affect the car, city and road.
+
+The orange section of the route marks Harbor Bridge. From 2 to 3 km (17:00–20:00 on the HUD), the M4 gains acceleration and up to 25% more top speed. With the stock setup the normal cap rises from 223 to 279 km/h. Nitro stacks with the bonus. The timer, braking, traffic and nitro consumption keep their usual rates.
+
 ## Racing tips
 
 - Follow a car at 6–32 m above 94 km/h without braking or boosting to recharge nitro.
@@ -33,3 +39,17 @@ Watch for amber turn signals before passing. Traffic can change lanes to overtak
 The highway bends through two tunnels and a bridge. Steer gently into the bend at high speed. Steering response depends on ride height, braking and the rear wing. The gearbox shifts automatically.
 
 Run all mechanics tests with Node.js 24 using `node --test *.test.mjs`.
+
+
+## Rebuilding the 3D parts
+
+The M4 and bridge use 24 original parts in `redline.glb`. The car body, glazing and track are built in Three.js. The Sculta source in `tools/redline.sculta` defines the wheel assembly, exhausts, aero, grille, ducts, mirrors and bridge castings. Each part is modeled once and reused by the game.
+
+The exported model is included. To edit it, change the source, then run these commands from the repository root.
+
+```sh
+npx --yes --package=sculta-3d@0.4.7 sculta eval --strict --scene --out redline.glb tools/redline.sculta
+node --test *.test.mjs
+```
+
+The GLB reader expects this exporter's named, indexed meshes with packed positions and normals. No modeling software runs in the browser.

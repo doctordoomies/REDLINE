@@ -1,6 +1,6 @@
 // A five-metre sample interval keeps a complete ghost under 25 KB.
 export const sectors = [
-  'Sunset Strip',
+  'Sunrise Strip',
   'Neon Tunnel',
   'Harbor Bridge',
   'Midnight Mile',

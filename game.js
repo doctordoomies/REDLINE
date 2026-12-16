@@ -1,6 +1,9 @@
 import { powertrain } from './sound.js'
-import { makeCoupe } from './coupe.js'
-import { paintedSky, roadWorld, curveMaterial, nightLevel } from './highway.js'
+import { makeCoupe } from './coupe.js?v=7'
+import { roadWorld, curveMaterial, tunnelLevel } from './highway.js?v=7'
+import { makeSky } from './sky.js'
+import { readParts } from './models.js'
+import { hourAt, skyLight, clockText, peakBonus } from './cycle.js'
 import {
   chassis,
   drive,
@@ -8,17 +11,22 @@ import {
   setGrid,
   trafficStep,
   horizon,
-} from './drive.js'
-import { Run, sectors } from './race.js'
+} from './drive.js?v=7'
+import { Run, sectors } from './race.js?v=7'
 import * as T from './three.js'
 import { mergeGeometries } from './utils.js'
+const modelFile = await fetch(new URL('./redline.glb', import.meta.url))
+if (!modelFile.ok) throw new Error('Could not load the car and bridge models')
+const part = readParts(await modelFile.arrayBuffer())
 const $ = (id) => document.getElementById(id),
   scene = new T.Scene(),
   cam = new T.PerspectiveCamera(59, 1, 0.08, 420),
   renderer = new T.WebGLRenderer({ alpha: true, antialias: true })
 $('sky').after(renderer.domElement)
 scene.fog = new T.FogExp2(0xff926f, 0.008)
-scene.add(new T.HemisphereLight(0xffeeee, 0xc790eb, 1.8))
+const ambient = new T.HemisphereLight(0xffeeee, 0xc790eb, 1.8)
+scene.add(ambient)
+const sky = makeSky($('sky'))
 const sun = new T.DirectionalLight(0xffdbb0, 2.1)
 sun.position.set(5, 8, -4)
 scene.add(sun)
@@ -40,17 +48,13 @@ function adjustPixels(dt) {
 function resize() {
   idleRendered = false
   let w = innerWidth,
-    h = innerHeight,
-    c = $('sky'),
-    g = c.getContext('2d')
-  c.width = w
-  c.height = h
+    h = innerHeight
   cam.aspect = w / h
   cam.fov = w < h ? 72 : 59
   cam.updateProjectionMatrix()
   renderer.setSize(w, h)
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65))
-  paintedSky(c, w, h, rand)
+  sky.resize(w, h)
 }
 onresize = resize
 resize()
@@ -192,7 +196,7 @@ function car(color, style = 0) {
       add(new T.CircleGeometry(0.055, 16), 0x090817, s * x, 0.213, 2.455)
     }
   }
-  box(0x120e21, 0, 0.012, 0, 1.94, 0.018, 4.61)
+
   group.add(bake())
   if (style === 1) {
     shell(
@@ -223,11 +227,28 @@ function car(color, style = 0) {
     group.add(bake(lit))
   }
   box(0xd4cbdc, 0, 0.52, 2.399, 0.43, 0.116, 0.019)
+  if (style === 1) box(0xff3650, 0, 0.785, 2.389, 0.83, 0.028, 0.017)
+  for (const sign of [-1, 1]) {
+    if (style === 2)
+      box(0xff282c, sign * 0.834, 1.215, 2.314, 0.042, 0.596, 0.016)
+    box(0x331c37, sign * 0.967, 0.188, 0, 0.09, 0.062, 2.24)
+    box(0x231635, sign * 0.948, 0.715, 0.561, 0.042, 0.028, 0.175)
+    box(0xecc592, sign * 0.69, 0.585, -2.365, 0.273, 0.046, 0.026)
+    for (const z of [-1.52, 1.53])
+      for (let j = 0; j < 3; j++)
+        add(
+          new T.BoxGeometry(0.012, 0.43, 0.039).rotateX((j * Math.PI) / 3),
+          0x9b93a5,
+          sign * 1.04,
+          0.36,
+          z,
+        )
+  }
   group.add(bake())
   scene.add(group)
   return group
 }
-const coupe = makeCoupe(),
+const coupe = makeCoupe(part),
   player = coupe.car
 scene.add(player)
 let dynamics = chassis()
@@ -264,20 +285,27 @@ for (let s of [-1, 1]) {
   lights.push(halo(0xff1234, s * 0.65, 0.824, 2.45, 1.16, 0.4))
 }
 const indicator = new T.MeshBasicMaterial({ color: 0xffb300 })
+// Shared body buffers, lamp lenses and brake materials for the entire grid.
+const fleet = [],
+  signalLens = new T.BoxGeometry(0.24, 0.113, 0.03),
+  brakeLens = new T.BoxGeometry(0.88, 0.046, 0.028),
+  brakeLed = new T.MeshBasicMaterial({ color: 0xff2332 })
 const traffic = Array.from({ length: 16 }, (_, i) => {
   const style = [0, 1, 0, 2, 0, 1, 0, 0][i % 8]
-  const m = car(
-    [
-      0xe8edf9, 0x2362b3, 0xe43d4c, 0xbdb8cd, 0x3d355b, 0x17aabb, 0xe78b33,
-      0x253453,
-    ][i % 8],
-    style,
-  )
-  const light = new T.Mesh(new T.BoxGeometry(0.24, 0.113, 0.03), indicator)
-  const stop = new T.Mesh(
-    new T.BoxGeometry(0.88, 0.046, 0.028),
-    new T.MeshBasicMaterial({ color: 0xff2332 }),
-  )
+  const m =
+    i < 8
+      ? car(
+          [
+            0xe8edf9, 0x2362b3, 0xe43d4c, 0xbdb8cd, 0x3d355b, 0x17aabb,
+            0xe78b33, 0x253453,
+          ][i % 8],
+          style,
+        )
+      : fleet[i - 8]
+  if (i < 8) fleet.push(m.clone())
+  else scene.add(m)
+  const light = new T.Mesh(signalLens, indicator)
+  const stop = new T.Mesh(brakeLens, brakeLed)
   stop.position.set(
     0,
     style === 2 ? 1.67 : style === 1 ? 1.46 : 1.224,
@@ -286,6 +314,42 @@ const traffic = Array.from({ length: 16 }, (_, i) => {
   m.add(light, stop)
   return { m, light, stop }
 })
+// A single instanced decal pass grounds nearby traffic and reflects its
+// taillights in the asphalt without sixteen dynamic lights or shadow maps.
+const contact = new T.InstancedMesh(
+  new T.PlaneGeometry(3.75, 8.5).rotateX(-Math.PI / 2).translate(0, 0.019, 1.1),
+  new T.ShaderMaterial({
+    uniforms: { night: { value: 0 } },
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `
+      varying vec2 p;
+      varying float brake,fade;
+      void main(){
+        p=position.xz;
+        brake=instanceColor.r;
+        vec4 view=modelViewMatrix*instanceMatrix*vec4(position,1.);
+        fade=1.-smoothstep(45.,95.,-view.z);
+        gl_Position=projectionMatrix*view;
+      }`,
+    fragmentShader: `
+      varying vec2 p;
+      varying float brake,fade;
+      uniform float night;
+      void main(){
+        float shade=(1.-smoothstep(.83,1.65,abs(p.x)))*(1.-smoothstep(1.98,3.07,abs(p.y)));
+        vec2 delta=vec2((abs(p.x)-.65)*2.62,(p.y-2.8)*.72);
+        float red=exp(-dot(delta,delta))*(.14+.36*night+.36*brake);
+        gl_FragColor=vec4(mix(vec3(.003,.002,.011),vec3(.75,.015,.022),red),fade*max(shade*.86,red));
+        #include <colorspace_fragment>
+      }`,
+  }),
+  traffic.length,
+)
+contact.frustumCulled = false
+contact.instanceMatrix.setUsage(T.DynamicDrawUsage)
+const stopTint = new T.Color()
+scene.add(contact)
 const fire = new T.Group(),
   flameTime = { value: 0 }
 coupe.body.add(fire)
@@ -623,7 +687,10 @@ function step(dt) {
   run.sample(oldD, d, oldX, x, time, dt, v)
   if (Math.floor(oldD / 1000) !== Math.floor(d / 1000) && d < 5000) {
     cue(440, 880, 0.32, 0.1)
-    flash(Math.floor(d / 1000) + ' KM  /  ' + format(time))
+    if (d < 3000 && d >= 2000) {
+      flash('SUNSET  /  UP TO +' + peakBonus * 100 + '% SPEED')
+      notice = 1.7
+    } else flash(Math.floor(d / 1000) + ' KM  /  ' + format(time))
   }
   if (Math.floor(d / 250) > marker) garage.pay(150)
   notice -= dt
@@ -865,24 +932,41 @@ function structure(type) {
 }
 const tunnels = [structure(1), structure(2)]
 for (let s of [-1, 1]) {
-  box(0x482347, s * 10.5, 14, 0, 1.2, 28, 2)
-  box(0xffac73, s * 9.84, 14, 0, 0.14, 28, 1.45)
-  for (let sign of [-1, 1])
-    for (let i = 1; i <= 7; i++) {
-      let rise = 10 + i * 2,
-        length = i * 6
-      add(
-        new T.BoxGeometry(0.1, Math.hypot(rise, length), 0.1).rotateX(
-          -sign * Math.atan2(length, rise),
+  // One reflected pair of cast spires with a luminous perimeter. Rotate
+  // the left side around Y to retain correct front-face winding.
+  const angle = s === 1 ? 0 : Math.PI
+  add(part('spire'), 0x442047, 0, 0, 0, 0, angle)
+  add(part('blade'), 0xffad67, 0, 0, 0, 0, angle)
+  box(0xff344e, s * 9.7, 32.29, 0, 0.65, 0.23, 1.26)
+  for (let sign of [-1, 1]) {
+    for (let i = 1; i <= 8; i++) {
+      const y = 11 + i * 1.54,
+        z = i * 5.48,
+        x = 10.86 - i * 0.18
+      const dir = new T.Vector3(x * s - 11.4 * s, y, -sign * z)
+      const cable = new T.BoxGeometry(0.095, dir.length(), 0.095)
+      cable.applyQuaternion(
+        new T.Quaternion().setFromUnitVectors(
+          new T.Vector3(0, 1, 0),
+          dir.normalize(),
         ),
-        0xffdaa0,
-        s * 10.35,
-        1 + rise / 2,
-        (sign * length) / 2,
       )
+      add(
+        cable,
+        i % 2 ? 0xffac72 : 0xffdbb1,
+        (s * (11.4 + x)) / 2,
+        1 + y / 2,
+        (sign * z) / 2,
+      )
+      // The socket surrounds the endpoint of the cable. Its base extends
+      // down through the outer bridge rail so there is no skyline gap.
+      box(0x914162, s * 11.4, 0.49, sign * z, 0.74, 1.54, 0.81)
+      box(0xff7b4f, s * 11.4, 1.245, sign * z, 0.78, 0.123, 0.84)
+      box(0xffc658, s * 11.4, 1.08, sign * z, 0.755, 0.092, 0.77)
     }
+  }
 }
-box(0x46213c, 0, 24, 0, 22, 1.5, 2)
+add(part('arch'), 0x68234e)
 const tower = bake(curveMaterial(flat.clone()))
 const structures = tiles.map(() => {
   const pieces = [...tunnels, tower].map((m) => m.clone())
@@ -901,8 +985,10 @@ function routeTile(m, i) {
         : at >= 2048 && at < 3000 && n % 3 === 0
           ? 2
           : -1
+  m.visible = at + 16 >= d - 10
+  world.groves[i].visible = at < 1024 || (at >= 1824 && at < 1952) || at >= 3808
   structures[i].forEach((part, j) => {
-    part.visible = j === type
+    part.visible = j === type && (j === 2 || m.visible)
     part.position.z = m.position.z
   })
 }
@@ -1007,7 +1093,7 @@ function ringView() {
   }
 }
 
-function raceView() {
+function raceView(light) {
   ringView()
   let active = mode === 'run'
   const replay = active && run.replay(time)
@@ -1040,6 +1126,19 @@ function raceView() {
   const s = Math.min(4, Math.floor(d / 1000))
   $('sector').textContent = '0' + (s + 1) + ' / ' + sectors[s]
   $('progress').style.width = d / 50 + '%'
+  const { hour, power } = light
+  const bonus = Math.round(power * peakBonus * 100)
+  const phase = bonus
+    ? 'SUNSET  +' + bonus + '%'
+    : hour < 4.5 || hour >= 20
+      ? 'NIGHT'
+      : hour < 7
+        ? 'DAWN'
+        : hour < 17
+          ? 'DAY'
+          : 'DUSK'
+  $('solar').textContent = clockText(hour) + '  /  ' + phase
+  $('solar').classList.toggle('active', bonus > 0)
   let diff = run.delta(d, time)
   if (diff !== null && Math.abs(diff) < 0.005) diff = 0
   $('delta').textContent =
@@ -1074,7 +1173,12 @@ function raceView() {
 }
 
 const sunset = new T.Color(0xff9370),
-  tunnelFog = new T.Color(0x322353)
+  midday = new T.Color(0x9ecaf2),
+  midnight = new T.Color(0x36376b),
+  tunnelFog = new T.Color(0x322353),
+  warmSun = new T.Color(0xffcf99),
+  coolSun = new T.Color(0xf6fdff),
+  moonlight = new T.Color(0x9bbaff)
 let pull = 0
 setup()
 let prev = performance.now()
@@ -1106,14 +1210,34 @@ function frame(now) {
     }
   }
   tiles.forEach(routeTile)
-  raceView()
+  const intro = mode === 'intro'
+  const light = skyLight(intro ? 18.25 : hourAt(d))
+  if (intro) light.power = 0
+  const tunnel = tunnelLevel(d)
+  const night = 1 - (1 - light.night) * (1 - tunnel)
+  const day = light.day * (1 - tunnel)
+  sky.update(light, d, intro)
+  raceView(light)
   finish.position.z = d - 5000
-  const night = nightLevel(d)
-  scene.fog.color.copy(sunset).lerp(tunnelFog, night)
-  scene.fog.density = 0.0076 + night * 0.004
-  sun.intensity = 2.1 - night * 1.67
+  scene.fog.color
+    .copy(sunset)
+    .lerp(midday, light.day)
+    .lerp(midnight, light.night)
+    .lerp(tunnelFog, tunnel)
+  scene.fog.density = 0.0076 + night * 0.0017 + tunnel * 0.0023
+  sun.color.copy(warmSun).lerp(coolSun, day).lerp(moonlight, night)
+  sun.position.set(
+    5 * Math.sin(((light.hour - 12) * Math.PI) / 12),
+    6 + day * 6,
+    -4,
+  )
+  sun.intensity = 2.1 + day * 0.35 - night * 1.48
+  ambient.intensity = 1.8 + 0.21 * day - 0.66 * night
+  ambient.color.copy(coolSun).lerp(moonlight, night * 0.68)
   finish.position.x = horizon(d, 5000 - d)
-  world.update(d, x, keys.s || keys.arrowdown, boost)
+  world.update(d, x, keys.s || keys.arrowdown, boost, light)
+  contact.count = 0
+  contact.material.uniforms.night.value = night
   for (const a of traffic) {
     a.m.visible = a.z < 218 && a.z > -5.7
     if (!a.m.visible) continue
@@ -1123,17 +1247,32 @@ function frame(now) {
     a.light.visible = a.z < 140 && !!a.signal && (time * 2.8) % 1 < 0.61
     a.light.position.set(0.784 * a.signal, 0.784, 2.422)
     a.stop.visible = a.braking
+    if (a.z < 95) {
+      a.m.updateMatrix()
+      contact.setMatrixAt(contact.count, a.m.matrix)
+      contact.setColorAt(
+        contact.count,
+        stopTint.setRGB(Number(a.braking), 0, 0),
+      )
+      contact.count++
+    }
   }
-  const intro = mode === 'intro',
-    portrait = cam.aspect < 1,
+  if (contact.count) {
+    contact.instanceMatrix.needsUpdate = true
+    contact.instanceColor.needsUpdate = true
+  }
+  const portrait = cam.aspect < 1,
     shake =
       mode === 'run' && !minimalMotion.matches ? Math.max(0, hit - 1.31) : 0
   player.position.x = x
   player.rotation.y = intro ? (portrait ? 0.29 : 0.36) : dynamics.yaw
-  coupe.pose(dynamics, d, night)
+  coupe.pose(dynamics, d, night, day)
   exhaust(now)
   pull +=
-    ((boost && !minimalMotion.matches ? 1 : 0) - pull) *
+    ((minimalMotion.matches
+      ? 0
+      : (boost ? 1 : 0) + light.power * 0.55 * Math.min(v / 70, 1)) -
+      pull) *
     (1 - Math.exp(-7 * frameDt))
   const lensFov = intro
     ? portrait

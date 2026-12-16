@@ -50,6 +50,7 @@ function enamel(color, glass = false) {
       glass: { value: glass ? 1 : 0 },
       travel: { value: 0 },
       night: { value: 0 },
+      daylight: { value: 0 },
     },
     vertexShader: `
  varying vec3 P,N;
@@ -61,7 +62,7 @@ function enamel(color, glass = false) {
     fragmentShader: `
  varying vec3 P,N;
  uniform vec3 base;
- uniform float glass,travel,night;
+ uniform float glass,travel,night,daylight;
  void main(){
    vec3 n=normalize(N),v=normalize(cameraPosition-P);
    vec3 R=reflect(-v,n);
@@ -69,7 +70,8 @@ function enamel(color, glass = false) {
    float y=R.y+.02*sin(R.x*28.+R.z*5.);
    float belt=smoothstep(-.07,.035,y);
    vec3 sky=mix(vec3(1.,.38,.14),vec3(.22,.18,.56),smoothstep(0.,.65,y));
-   sky=mix(sky,vec3(.12,.21,.5),night);
+   sky=mix(sky,mix(vec3(.92,.96,1.),vec3(.09,.38,.8),smoothstep(0.,.65,y)),daylight);
+   sky=mix(sky,vec3(.08,.13,.39),night);
    vec3 env=mix(vec3(.025,.012,.054),sky,belt);
    float arc=abs(R.x*.68+R.y-.73);
    float strip=1.-smoothstep(.0,.07,arc);
@@ -79,14 +81,20 @@ function enamel(color, glass = false) {
    vec3 paint=base*(.53+key*.78+.36*n.y+.20*n.z)*(.96-.4*night);
    vec3 result=mix(paint,vec3(.007,.006,.027),glass)+env*(.065+f*.62+.19*glass);
    result+=vec3(.58,.84,1.)*(strip*(.34+.15*glass)+.38*shine+.11*light*belt);
-   result+=vec3(.74,.35,.16)*pow(1.-clamp(abs(y),0.,1.),24.)*.48;
+   vec3 glint=mix(vec3(.94,.4,.16),vec3(.66,.9,1.),daylight);
+   glint=mix(glint,vec3(.28,.54,1.),night);
+   result+=glint*pow(1.-clamp(abs(y),0.,1.),24.)*.55;
+   // Strip light and passing streetlamp highlights on clear coat.
+   float lamp=pow(max(0.,cos(travel*.19635+P.z*.36+R.x*4.)),12.);
+   result+=glint*lamp*(.03+.23*night)*max(n.y+.18,0.);
+   result+=vec3(.23,.025,.045)*night*pow(abs(n.x),4.);
    result*=.52+.48*smoothstep(.13,.69,P.y);
    gl_FragColor=vec4(result,1.);
    #include <colorspace_fragment>
  }`,
   })
 }
-export function makeCoupe() {
+export function makeCoupe(part) {
   const car = new T.Group(),
     body = new T.Group(),
     wing = new T.Group(),
@@ -96,7 +104,10 @@ export function makeCoupe() {
   let batch = new Map()
   const black = swatch(0x141424, 0.34),
     rubber = swatch(0x0a0910, 0.95, 0),
-    silver = swatch(0xb7b8ce, 0.31, 0.55),
+    silver = swatch(0xd2d4e5, 0.27, 0.44),
+    graphite = swatch(0x404053, 0.29, 0.47),
+    steel = swatch(0x797989, 0.55, 0.32),
+    caliper = swatch(0xff2815, 0.42, 0.12),
     paint = enamel(0xffb509),
     glass = enamel(0x101226, true)
   const basic = (c) => new T.MeshBasicMaterial({ color: c })
@@ -195,12 +206,18 @@ export function makeCoupe() {
   box(paint, 0, 0.566, 2.255, 1.78, 0.457, 0.141)
   box(black, 0, 0.28, 2.268, 1.71, 0.235, 0.19)
   box(black, 0, 0.55, 2.329, 0.626, 0.203, 0.02)
-  box(black, 0, 0.998, 2.115, 1.77, 0.044, 0.147, 0.053)
-  box(black, 0, 0.158, 2.23, 1.93, 0.065, 0.24)
+  add(black, part('lip'), 0, 0.998, 2.128)
+  add(graphite, part('tray'))
+  box(black, 0, 0.173, 2.172, 1.76, 0.082, 0.34)
+  box(graphite, 0, 0.422, 2.328, 1.35, 0.017, 0.022)
+  box(red, 0, 0.289, 2.372, 0.185, 0.052, 0.012)
+  for (let row = 0; row < 3; row++)
+    for (let j = -3; j <= 3; j++)
+      box(hot, j * 0.024, 0.273 + row * 0.016, 2.382, 0.014, 0.009, 0.006)
   box(black, 0, 1.433, 0.145, 1.17, 0.024, 0.79, -0.02)
   box(red, 0, 1.326, 0.927, 0.63, 0.018, 0.027)
   for (let i = -3; i <= 3; i++)
-    box(black, i * 0.105, 0.174, 2.353, 0.017, 0.104, 0.189, -0.28)
+    add(black, part('fin'), i * 0.105, 0.171, 2.299, 0, i * 0.055)
   for (let s of [-1, 1]) {
     tube(
       paint,
@@ -228,8 +245,66 @@ export function makeCoupe() {
     box(black, s * 0.977, 0.673, -0.846, 0.037, 0.163, 0.076, 0.21)
     box(black, s * 0.981, 0.823, 0.71, 0.028, 0.033, 0.179)
     box(black, s * 0.906, 1.017, -0.797, 0.274, 0.05, 0.08)
-    box(black, s * 1.073, 1.053, -0.807, 0.23, 0.096, 0.193, 0, s * 0.31)
-    box(paint, s * 1.078, 1.095, -0.806, 0.22, 0.038, 0.17, 0, s * 0.31)
+    add(
+      black,
+      part('mirrorCap'),
+      s * 1.073,
+      1.045,
+      -0.807,
+      -Math.PI / 2,
+      s * 0.31,
+    )
+    add(
+      paint,
+      part('mirrorCap').scale(1.015, 1.01, 0.62),
+      s * 1.073,
+      1.085,
+      -0.807,
+      -Math.PI / 2,
+      s * 0.31,
+    )
+    box(glass, s * 1.055, 1.052, -0.711, 0.169, 0.06, 0.01, 0, s * 0.31)
+    // Door shut lines and the side vent sit flush with the curved shell.
+    const edge = (points) =>
+      tube(
+        graphite,
+        points.map(([z, y, x]) => [s * x, y, z]),
+        0.004,
+      )
+    edge([
+      [-0.766, 0.866, 0.97],
+      [-0.777, 0.746, 0.972],
+      [-0.755, 0.482, 0.958],
+      [-0.729, 0.269, 0.956],
+      [-0.571, 0.23, 0.956],
+      [0.59, 0.23, 0.956],
+      [0.774, 0.267, 0.963],
+      [0.852, 0.46, 0.96],
+      [0.857, 0.686, 0.974],
+      [0.81, 0.82, 0.977],
+      [0.829, 0.92, 0.969],
+    ])
+    for (let j = 0; j < 3; j++)
+      box(
+        graphite,
+        s * 0.995,
+        0.621 + 0.044 * j,
+        -0.884,
+        0.012,
+        0.012,
+        0.133,
+        0.074,
+      )
+    tube(
+      paint,
+      [
+        [0.342 * s, 0.777, -2.263],
+        [0.389 * s, 0.871, -1.943],
+        [0.456 * s, 0.915, -1.54],
+        [0.528 * s, 0.906, -1.231],
+      ],
+      0.013,
+    )
     // Sculpted tail light housings and twin hooked LEDs
     box(
       black,
@@ -281,106 +356,151 @@ export function makeCoupe() {
     for (let h = 0; h < 4; h++)
       box(rubber, s * 0.742, 0.42 + h * 0.026, 2.333, 0.07, 0.011, 0.016)
     for (let x of [0.46, 0.615]) {
-      add(
-        silver,
-        new T.CylinderGeometry(0.078, 0.078, 0.22, 24, true),
-        s * x,
-        0.232,
-        2.347,
-        Math.PI / 2,
-      )
-      add(silver, new T.TorusGeometry(0.071, 0.009, 8, 24), s * x, 0.232, 2.454)
-      add(basic(0x080613), new T.CircleGeometry(0.063, 24), s * x, 0.232, 2.461)
+      add(silver, part('tip'), s * x, 0.232, 2.461)
+      add(graphite, part('sleeve'), s * x, 0.232, 2.461)
+      add(rubber, new T.CircleGeometry(0.061, 32), s * x, 0.232, 2.39)
     }
-    box(black, s * 0.205, 0.436, -2.292, 0.38, 0.53, 0.075)
-    for (let j = 0; j < 7; j++)
-      box(silver, s * (0.05 + 0.051 * j), 0.436, -2.333, 0.008, 0.481, 0.012)
-    box(black, s * 0.654, 0.593, -2.281, 0.453, 0.133, 0.058, 0, 0, 0.14 * s)
-    box(white, s * 0.67, 0.61, -2.313, 0.33, 0.022, 0.03, 0, 0, 0.14 * s)
-    for (let x of [0.573, 0.742])
-      box(white, s * x, 0.582, -2.318, 0.032, 0.077, 0.02, 0, 0, s * 0.38)
-    box(rubber, s * 0.672, 0.322, -2.285, 0.405, 0.157, 0.066)
+    // Wrap the lamps into the rear quarters and add a shoulder crease.
+    tube(
+      rear,
+      [
+        [0.91 * s, 0.825, 2.291],
+        [0.947 * s, 0.849, 2.108],
+        [0.969 * s, 0.88, 1.972],
+      ],
+      0.044,
+    )
+    tube(
+      red,
+      [
+        [0.915 * s, 0.853, 2.31],
+        [0.966 * s, 0.869, 2.108],
+        [0.986 * s, 0.906, 1.972],
+      ],
+      0.012,
+    )
+    tube(
+      paint,
+      [
+        [0.907 * s, 0.781, 2.302],
+        [0.961 * s, 0.799, 2.123],
+        [0.995 * s, 0.82, 1.75],
+        [1.007 * s, 0.846, 1.41],
+        [0.957 * s, 0.81, 0.46],
+        [0.958 * s, 0.78, -0.78],
+      ],
+      0.014,
+    )
+    box(graphite, s * 0.955, 0.192, 0, 0.142, 0.038, 2.035)
+    box(paint, s * 0.993, 0.215, 0, 0.025, 0.035, 2.045)
+    const side = s === 1 ? 0 : Math.PI
+    add(graphite, part('surround'), 0, 0, -2.324, 0, side)
+    add(rubber, part('insert'), 0, 0, -2.304, 0, side)
+    add(rubber, part('duct'), 0, 0, -2.293, 0, side)
+    for (let j = 0; j < 7; j++) {
+      const row = 0.284 + 0.058 * j
+      box(graphite, s * 0.199, row, -2.334, 0.314 - 0.003 * j, 0.018, 0.026)
+      box(
+        steel,
+        s * 0.194,
+        row + 0.007,
+        -2.348,
+        0.293 - 0.004 * j,
+        0.006,
+        0.005,
+      )
+    }
+    for (let j = 0; j < 3; j++)
+      box(
+        graphite,
+        s * 0.673,
+        0.269 + j * 0.052,
+        -2.324,
+        0.333,
+        0.014,
+        0.012,
+        0,
+        0,
+        s * 0.053,
+      )
+    box(black, s * 0.651, 0.595, -2.281, 0.451, 0.132, 0.058, 0, 0, 0.14 * s)
+    tube(
+      white,
+      [
+        [s * 0.447, 0.588, -2.32],
+        [s * 0.66, 0.616, -2.32],
+        [s * 0.854, 0.647, -2.318],
+      ],
+      0.012,
+    )
+    for (let x of [0.552, 0.733]) {
+      const y = 0.547 + (x - 0.552) * 0.14
+      tube(
+        white,
+        [
+          [s * (x - 0.028), y + 0.047, -2.324],
+          [s * x, y, -2.324],
+          [s * (x + 0.074), y + 0.006, -2.324],
+          [s * (x + 0.095), y + 0.06, -2.323],
+        ],
+        0.011,
+      )
+    }
   }
   box(black, 0, 0.168, -2.289, 1.877, 0.068, 0.192)
   flush(body)
   for (const s of [-1, 1]) {
-    box(black, s * 0.568, 1.12, 1.976, 0.03, 0.31, 0.129, -0.26)
-    box(black, s * 1.018, 1.285, 1.971, 0.031, 0.166, 0.464, 0.08)
+    add(black, part('stand'), s * 0.568, 0.985, 1.977)
+    add(black, part('endplate'), s * 1.017, 1.269, 1.975)
+    box(paint, s * 1.03, 1.342, 1.961, 0.008, 0.017, 0.332, -0.125)
   }
-  box(black, 0, 1.275, 1.975, 2.055, 0.046, 0.416, 0.086)
+  add(black, part('wing'), 0, 1.268, 1.975)
   flush(wing)
-  add(
-    rubber,
-    new T.CylinderGeometry(0.357, 0.357, 0.26, 36),
-    0,
-    0,
-    0,
-    0,
-    0,
-    Math.PI / 2,
-  )
+
+  // The discs spin with the wheel. Calipers steer with it but stay upright.
+  const wheel = new T.Group(),
+    axle = new T.Group()
+  const wheelPart = (key, mat, angle = 0) =>
+    add(
+      mat,
+      part(key)
+        .rotateZ(angle)
+        .rotateY(Math.PI / 2),
+    )
+  wheelPart('caliper', caliper)
+  flush(axle)
+  wheelPart('tire', rubber)
+  wheelPart('barrel', graphite)
+  wheelPart('bead', silver)
+  wheelPart('rotor', steel)
+  wheelPart('hub', graphite)
+  for (let i = 0; i < 5; i++) {
+    const angle = i * Math.PI * 0.4
+    wheelPart('fork', graphite, angle)
+    wheelPart('facet', silver, angle)
+    wheelPart('lug', silver, angle + 0.6)
+  }
   add(
     black,
-    new T.CylinderGeometry(0.28, 0.28, 0.285, 36),
-    0,
-    0,
-    0,
-    0,
-    0,
-    Math.PI / 2,
-  )
-  add(
-    silver,
-    new T.TorusGeometry(0.263, 0.008, 6, 36),
-    0.144,
-    0,
-    0,
-    0,
-    Math.PI / 2,
-  )
-  for (let j = 0; j < 10; j++) {
-    let a = (j * Math.PI) / 5
-    box(
-      silver,
-      0.148,
-      0.153 * Math.cos(a),
-      0.153 * Math.sin(a),
-      0.016,
-      0.211,
-      0.017,
-      a + 0.175,
-    )
-    box(
-      black,
-      0.152,
-      0.147 * Math.cos(a),
-      0.147 * Math.sin(a),
-      0.024,
-      0.215,
-      0.019,
-      a - 0.16,
-    )
-  }
-  add(
-    silver,
-    new T.CylinderGeometry(0.058, 0.058, 0.032, 20),
-    0.155,
+    new T.CylinderGeometry(0.036, 0.036, 0.046, 24),
+    0.142,
     0,
     0,
     0,
     0,
     Math.PI / 2,
   )
-  const template = new T.Group()
-  flush(template)
+  add(silver, new T.CircleGeometry(0.023, 16), 0.166, 0, 0, 0, Math.PI / 2)
+  flush(wheel)
   for (let s of [-1, 1])
     for (let z of [-1.48, 1.48]) {
-      const w = template.clone()
-      w.position.set(0.874 * s, 0.36, z)
-      w.rotation.order = 'YXZ'
-      w.scale.x = s
-      wheels.push(w)
-      car.add(w)
+      const mount = axle.clone(),
+        rim = wheel.clone()
+      mount.add(rim)
+      mount.position.set(0.874 * s, 0.36, z)
+      mount.scale.x = s
+      wheels.push({ mount, rim })
+      car.add(mount)
     }
   const c = document.createElement('canvas')
   c.width = 1536
@@ -446,16 +566,17 @@ export function makeCoupe() {
       wing.visible = !!build.Aero
       body.position.y = build.height
     },
-    pose(state, travel, night) {
-      for (let w of wheels) {
-        w.rotation.x = state.spin
-        if (w.position.z < 0) w.rotation.y = -state.wheel * 0.218
+    pose(state, travel, night, daylight = 0) {
+      for (let { mount, rim } of wheels) {
+        rim.rotation.x = state.spin
+        if (mount.position.z < 0) mount.rotation.y = -state.wheel * 0.218
       }
       body.rotation.z = state.roll
       body.rotation.x = state.pitch
       for (let mat of [paint, glass]) {
         mat.uniforms.travel.value = travel
         mat.uniforms.night.value = night
+        mat.uniforms.daylight.value = daylight
       }
     },
   }

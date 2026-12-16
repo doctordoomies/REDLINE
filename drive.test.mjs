@@ -74,7 +74,7 @@ test('signalled merges reserve space and moving traffic maintains clearance', ()
     seed = 981
   let random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const cars = Array.from({ length: 16 }, () => ({}))
-  for (let v of [0, 24, 43, 62, 81, 96]) {
+  for (let v of [0, 24, 43, 62, 81, 96, 120]) {
     setGrid(cars)
     for (let i = 0; i < 120 * 120; i++) {
       trafficStep(cars, dt, v, Math.sin(i / 120) * 8, random)
