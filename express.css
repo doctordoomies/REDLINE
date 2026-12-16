@@ -1,0 +1,265 @@
+#gear {
+  display: inline-block;
+  font: 24px r;
+  transform: skew(-8deg);
+  background: #e3ff41;
+  color: #151126;
+  text-shadow: none;
+  padding: 0 9px;
+}
+#rpm {
+  height: 5px;
+  transform: skew(-16deg);
+  background: #ffffff34;
+  mask: repeating-linear-gradient(90deg, black 0 4%, transparent 4% 5%);
+}
+#rev {
+  background: #ff526d;
+  height: 100%;
+}
+#hud {
+  font-size: 21px;
+}
+#clock {
+  font-size: 32px;
+}
+#hud #bar {
+  height: 11px;
+}
+#hud #fuel {
+  box-shadow: 0 0 14px #25eaffb0;
+}
+#earned {
+  font-size: 20px;
+}
+#speed {
+  line-height: 1.1;
+}
+#toast {
+  color: #efff87;
+  filter: drop-shadow(0px 2px 8px #120b35);
+}
+#best,
+nav {
+  filter: drop-shadow(0 2px 4px #160c2a);
+}
+#title {
+  top: 5.5%;
+}
+h1 {
+  font-size: min(15vh, 20vw);
+  letter-spacing: -0.025em;
+  transform: skew(-7deg) scaleX(1.24);
+  background: linear-gradient(#fff 26%, #fff5ee 50%, #fdbdd6 52%, #fff 97%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  filter: drop-shadow(0 3px #932558) drop-shadow(0 3px #ff4974)
+    drop-shadow(0 6px 9px #240d3e);
+}
+#sub {
+  margin-top: 1.2vh;
+  font-size: min(2.6vh, 4vw);
+  letter-spacing: 0.39em;
+}
+#sub:before,
+#sub:after {
+  height: 4px;
+  transform: skew(-25deg);
+  background: #ff6688;
+}
+#go,
+#shop {
+  border-radius: 4px;
+  transition:
+    filter 0.18s,
+    translate 0.18s;
+}
+#go:hover,
+#shop:hover {
+  filter: brightness(1.1);
+  translate: 0 -3px;
+}
+#shop {
+  background: #261d40;
+  color: white;
+  border: 1px solid #b7a5ed;
+  box-shadow: 0 4px #644675;
+}
+#help {
+  color: #ece4ff;
+  font-size: clamp(10px, 1.35vh, 14px);
+}
+#shade {
+  background:
+    linear-gradient(
+      0deg,
+      #09051bea,
+      transparent 22%,
+      transparent 80%,
+      #1008304d
+    ),
+    radial-gradient(ellipse at 50% 50%, transparent 45%, #0a071d55);
+}
+#touch button {
+  height: clamp(49px, 9vh, 80px);
+  backdrop-filter: blur(5px);
+  background: #0a092c83;
+  border: 1px solid #ffffff80;
+}
+#touch button.on {
+  background: #c3f1ff;
+  color: #13132e;
+}
+#touch button:last-child {
+  background: #29cff82e;
+  border-color: #79eeff;
+}
+#touch button:last-child.on {
+  background: #6eeaff;
+  color: #120e2e;
+}
+#touch {
+  bottom: max(3.6%, env(safe-area-inset-bottom));
+}
+#raceInfo {
+  width: min(28vw, 400px);
+}
+@media (max-width: 850px) {
+  #raceInfo {
+    width: 42vw;
+  }
+  #hud {
+    font-size: 15px;
+  }
+  #clock {
+    font-size: 23px;
+  }
+  #gear {
+    font-size: 16px;
+    padding: 0 5px;
+  }
+  #earned {
+    font-size: 16px;
+  }
+  #speed {
+    font-size: 38px;
+  }
+  #title {
+    top: 13%;
+  }
+  #hud small {
+    font-size: 10px;
+  }
+  #menu {
+    bottom: max(5vh, env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 520px) {
+  #raceInfo {
+    width: 24vw;
+  }
+  #title {
+    top: 3%;
+  }
+  #menu {
+    bottom: 2%;
+  }
+  #touch button {
+    width: 13vw;
+  }
+  #touch {
+    gap: 6px;
+  }
+  #speed {
+    font-size: 32px;
+  }
+  #hud {
+    top: 3%;
+  }
+  #clock {
+    font-size: 21px;
+  }
+  #help {
+    font-size: 9px;
+  }
+}
+.blind {
+  position: absolute;
+  top: 55%;
+  font: bold 52px/1 Arial;
+  color: #ffbe39;
+  text-shadow:
+    0 0 12px #fa3300,
+    0 2px 5px #44072f;
+  pointer-events: none;
+}
+#leftAlert {
+  left: 2.6vw;
+}
+#rightAlert {
+  right: 2.6vw;
+}
+#hud {
+  width: 166px;
+}
+#hud #speed {
+  display: inline-block;
+  min-width: 1.44em;
+}
+@media (max-width: 850px), (max-height: 520px) {
+  #hud {
+    width: 120px;
+  }
+}
+@media (max-width: 490px) {
+  nav button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  #raceGarage {
+    min-width: 72px;
+  }
+  #raceGarage svg {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  #hud {
+    width: 105px;
+  }
+  #raceGarage {
+    font-size: 14px;
+  }
+  #clock {
+    font-size: 20px;
+  }
+  #speed {
+    font-size: 32px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #shade.boosting:before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-conic-gradient(
+      from 0deg at 50% 41%,
+      transparent 0deg 5deg,
+      #abf3ff66 5.14deg,
+      transparent 5.23deg 11deg
+    );
+    mask-image: radial-gradient(ellipse at center, transparent 50%, black 111%);
+    animation: boost 0.35s linear infinite;
+  }
+  @keyframes boost {
+    from {
+      opacity: 0.35;
+      transform: scale(1);
+    }
+    to {
+      opacity: 0.07;
+      transform: scale(1.19);
+    }
+  }
+}

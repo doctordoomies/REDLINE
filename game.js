@@ -1,3 +1,14 @@
+import { powertrain } from './sound.js'
+import { makeCoupe } from './coupe.js'
+import { paintedSky, roadWorld, curveMaterial, nightLevel } from './highway.js'
+import {
+  chassis,
+  drive,
+  chunkIndex,
+  setGrid,
+  trafficStep,
+  horizon,
+} from './drive.js'
 import { Run, sectors } from './race.js'
 import * as T from './three.js'
 import { mergeGeometries } from './utils.js'
@@ -15,7 +26,19 @@ let seed = 7
 function rand() {
   return (seed = (seed * 16807) % 2147483647) / 2147483647
 }
+const minimalMotion = matchMedia('(prefers-reduced-motion: reduce)')
+let idleRendered = false,
+  slow = 0
+function adjustPixels(dt) {
+  if (dt > 0.041) slow += dt
+  else slow = Math.max(0, slow - dt * 0.6)
+  if (slow > 1.3 && renderer.getPixelRatio() > 0.68) {
+    renderer.setPixelRatio(Math.max(0.68, renderer.getPixelRatio() * 0.8))
+    slow = 0
+  }
+}
 function resize() {
+  idleRendered = false
   let w = innerWidth,
     h = innerHeight,
     c = $('sky'),
@@ -27,48 +50,7 @@ function resize() {
   cam.updateProjectionMatrix()
   renderer.setSize(w, h)
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65))
-  let grad = g.createLinearGradient(0, 0, 0, h * 0.5)
-  ;['#170e40', '#52206e', '#b13980', '#ff7066', '#ffbc65'].forEach((v, i) =>
-    grad.addColorStop(i / 4, v),
-  )
-  g.fillStyle = grad
-  g.fillRect(0, 0, w, h)
-  for (let i = 0; i < 260; i++) {
-    g.fillStyle = 'rgba(255,255,255,' + rand() * 0.7 + ')'
-    g.fillRect(rand() * w, rand() * h * 0.32, 1.6, 1.6)
-  }
-  let x = w * 0.5,
-    y = h * 0.396,
-    r = Math.min(h * 0.102, w * 0.2)
-  let glow = g.createRadialGradient(x, y, r * 0.5, x, y, r * 2.8)
-  glow.addColorStop(0, '#ffdf73')
-  glow.addColorStop(1, '#ff562000')
-  g.fillStyle = glow
-  g.fillRect(0, 0, w, h)
-  g.save()
-  g.beginPath()
-  g.arc(x, y, r, 0, 7)
-  g.clip()
-  g.fillStyle = '#fff6ad'
-  g.fillRect(0, 0, w, y)
-  for (let i = 0; i < 9; i++)
-    g.fillRect(0, y + (i * r) / 9, w, r / 10 - (i * r) / 110)
-  g.restore()
-  for (let j = 0; j < 3; j++) {
-    g.fillStyle = ['#cd5373', '#973d74', '#572963'][j]
-    g.beginPath()
-    g.moveTo(0, h)
-    for (let i = 0; i < w + 60; i += 36)
-      g.lineTo(
-        i,
-        h *
-          (0.46 +
-            j * 0.028 -
-            (0.05 + rand() * 0.12) * Math.min(1, (Math.abs(i - x) / w) * 3)),
-      )
-    g.lineTo(w, h)
-    g.fill()
-  }
+  paintedSky(c, w, h, rand)
 }
 onresize = resize
 resize()
@@ -135,7 +117,7 @@ function shell(rows, c) {
   add(geo, c)
 }
 const dark = 0x101023
-function car(color, hero = false) {
+function car(color, style = 0) {
   let group = new T.Group()
   shell(
     [
@@ -168,25 +150,25 @@ function car(color, hero = false) {
       .rotateX(0.34)
       .translate(s * 0.79, 1.14, 1.14)
     box(dark, s * 1.01, 1, -0.66, 0.26, 0.11, 0.22)
-    if (!hero)
-      for (let z of [-1.52, 1.53]) {
-        add(
-          new T.CylinderGeometry(0.36, 0.36, 0.29, 24),
-          0x0b0913,
-          s * 0.883,
-          0.36,
-          z,
-          Math.PI / 2,
-        )
-        add(
-          new T.CylinderGeometry(0.265, 0.265, 0.3, 24),
-          0x444452,
-          s * 0.885,
-          0.36,
-          z,
-          Math.PI / 2,
-        )
-      }
+
+    for (let z of [-1.52, 1.53]) {
+      add(
+        new T.CylinderGeometry(0.36, 0.36, 0.29, 24),
+        0x0b0913,
+        s * 0.883,
+        0.36,
+        z,
+        Math.PI / 2,
+      )
+      add(
+        new T.CylinderGeometry(0.265, 0.265, 0.3, 24),
+        0x444452,
+        s * 0.885,
+        0.36,
+        z,
+        Math.PI / 2,
+      )
+    }
     box(dark, s * 0.6, 0.735, 2.33, 0.53, 0.165, 0.095, s * 0.06)
     box(dark, s * 0.79, 0.385, 2.34, 0.145, 0.23, 0.06, -s * 0.22)
   }
@@ -210,139 +192,48 @@ function car(color, hero = false) {
       add(new T.CircleGeometry(0.055, 16), 0x090817, s * x, 0.213, 2.455)
     }
   }
-  if (!hero) box(0x120e21, 0, 0.012, 0, 1.94, 0.018, 4.61)
+  box(0x120e21, 0, 0.012, 0, 1.94, 0.018, 4.61)
   group.add(bake())
-  if (hero) {
-    let c = document.createElement('canvas')
-    c.width = 1024
-    c.height = 370
-    let g = c.getContext('2d')
-    g.fillStyle = '#f7ecdb'
-    g.fillRect(380, 190, 264, 80)
-    g.fillStyle = '#101121'
-    g.font = 'bold 55px Arial'
-    g.textAlign = 'center'
-    g.fillText('S7 • M4', 512, 249)
-    for (let i = 0; i < 4; i++) {
-      g.beginPath()
-      g.moveTo(512, 91)
-      g.arc(512, 91, 25, (i * Math.PI) / 2, ((i + 1) * Math.PI) / 2)
-      g.fillStyle = i % 2 ? '#1280cf' : 'white'
-      g.fill()
-      g.stroke()
-    }
-    g.fillStyle = 'white'
-    g.font = 'italic bold 30px Arial'
-    g.fillText('M4', 795, 129)
-    ;['#60cfff', '#4141cd', '#ff2844'].forEach((v, i) => {
-      g.fillStyle = v
-      g.fillRect(747 + i * 7, 108, 6, 20)
-    })
-    let map = new T.CanvasTexture(c)
-    map.colorSpace = T.SRGBColorSpace
-    let badge = new T.Mesh(
-      new T.PlaneGeometry(1.8, 0.65),
-      new T.MeshBasicMaterial({ map, transparent: true }),
+  if (style === 1) {
+    shell(
+      [
+        [-1.09, 0.82, 0.9, 0.98],
+        [-0.56, 0.75, 0.94, 1.52],
+        [1.67, 0.78, 0.916, 1.54],
+        [2.1, 0.86, 0.946, 1.19],
+      ],
+      0x1c2136,
     )
-    badge.position.set(0, 0.595, 2.402)
-    group.add(badge)
+    box(color, 0, 1.534, 0.56, 1.29, 0.06, 2.31)
+    for (let s of [-1, 1])
+      box(color, 0.736 * s, 1.284, 1.846, 0.096, 0.59, 0.188, 0.1)
+    group.add(bake(lit))
+  } else if (style === 2) {
+    shell(
+      [
+        [-0.84, 0.82, 0.804, 1.34],
+        [-0.38, 0.89, 0.85, 1.866],
+        [2.1, 0.92, 0.92, 1.866],
+        [2.25, 0.9, 0.919, 1.72],
+      ],
+      color,
+    )
+    box(dark, 0, 1.372, 2.27, 1.57, 0.5, 0.06)
+    box(color, 0, 1.37, 2.301, 0.054, 0.53, 0.012)
+    group.add(bake(lit))
   }
+  box(0xd4cbdc, 0, 0.52, 2.399, 0.43, 0.116, 0.019)
+  group.add(bake())
   scene.add(group)
   return group
 }
-const player = car(0xffb509, true)
-let tiles = []
-for (let k = 0; k < 10; k++) {
-  box(0x29223f, 0, -0.105, 0, 20, 0.2, 32)
-  for (let x of [-6, -2, 2, 6])
-    for (let z of [-12, -4, 4, 12]) box(0xe7c9cd, x, 0.004, z, 0.115, 0.01, 3.7)
-  for (let s of [-1, 1]) {
-    box(0xffd89a, 9.32 * s, 0.005, 0, 0.16, 0.01, 32)
-    box(0x251934, 10 * s, 0.42, 0, 0.5, 0.84, 32)
-    box(0xff4674, 9.73 * s, 0.65, 0, 0.045, 0.085, 32)
-    box(0xfba996, 10 * s, 0.86, 0, 0.51, 0.04, 32)
-    for (let i = 0; i < 8; i++)
-      box(0x594265, s * 9.72, 0.41, i * 4 - 14, 0.04, 0.8, 0.09)
-    for (let i = 0; i < 9; i++) {
-      let x = s * (32 + rand() * 65),
-        z = rand() * 32 - 16,
-        h = 8 + rand() * 48
-      box(0x26183f, x, h / 2 - 6, z, 7, h, 7)
-      for (let j = 0; j < 22; j++)
-        box(
-          j % 2 ? 0xe76a9f : 0xffba80,
-          x + rand() * 5 - 2.5,
-          rand() * (h - 7),
-          z + 3.51,
-          0.7,
-          0.28,
-          0.05,
-        )
-    }
-    for (let i = 0; i < 3; i++) {
-      let x = s * (13 + rand() * 8),
-        z = i * 11 - 12,
-        h = 8 + rand() * 10
-      add(new T.CylinderGeometry(0.14, 0.33, h, 7), 0x241531, x, h / 2, z)
-      for (let n = 0; n < 12; n++) {
-        let a = n * 2.4,
-          l = 3 + rand() * 3,
-          u = Math.sin(a),
-          v = Math.cos(a),
-          t = rand() * 3
-        for (let j = 0; j < 6; j++) {
-          let f = (j + 0.5) / 6
-          box(
-            0x20132f,
-            x + u * f * l,
-            h + Math.sin(f * 3) * 1.15 - f * t,
-            z + v * f * l,
-            l / 5,
-            0.18,
-            0.12 + Math.sin(f * 3) * 0.73,
-            Math.atan((3.45 * Math.cos(f * 3) - t) / l),
-            a - Math.PI / 2,
-          )
-        }
-      }
-    }
-    box(0x261733, s * 10.6, 4.5, 0, 0.15, 9, 0.15)
-    box(0x261733, s * 9.22, 9.38, 0, 3, 0.16, 0.25, -s * 0.28)
-    box(0xffefb6, s * 7.12, 9.72, 0, 1.6, 0.12, 0.34)
-  }
-  let m = bake()
-  scene.add(m)
-  tiles.push(m)
-}
-let road = document.createElement('canvas')
-road.width = 512
-road.height = 1024
-let ctx = road.getContext('2d')
-for (let i = 0; i < 65000; i++) {
-  ctx.fillStyle = 'rgba(255,189,202,' + rand() * 0.15 + ')'
-  ctx.fillRect(rand() * 512, rand() * 1024, rand() * 3, 1)
-}
-let sheen = ctx.createLinearGradient(0, 0, 512, 0)
-;['#ff295950', '#10083600', '#ff894726', '#10083600', '#ff295950'].forEach(
-  (c, i) => sheen.addColorStop(i / 4, c),
-)
-ctx.fillStyle = sheen
-ctx.fillRect(0, 0, 512, 1024)
-let asphalt = new T.CanvasTexture(road)
-asphalt.wrapT = T.RepeatWrapping
-asphalt.repeat.y = 10
-asphalt.colorSpace = T.SRGBColorSpace
-let plane = new T.Mesh(
-  new T.PlaneGeometry(19.5, 320),
-  new T.MeshBasicMaterial({
-    map: asphalt,
-    transparent: true,
-    depthWrite: false,
-  }),
-)
-plane.rotation.x = -Math.PI / 2
-plane.position.set(0, 0, -140)
-scene.add(plane)
+const coupe = makeCoupe(),
+  player = coupe.car
+scene.add(player)
+let dynamics = chassis()
+const idle = chassis()
+const world = roadWorld(scene, { add, bake, box, random: rand }),
+  tiles = world.pieces
 function halo(color, x, y, z, w, h) {
   let c = document.createElement('canvas')
   c.width = c.height = 128
@@ -363,21 +254,41 @@ function halo(color, x, y, z, w, h) {
   )
   m.scale.set(w, h, 1)
   m.position.set(x, y, z)
-  player.add(m)
+  coupe.body.add(m)
   return m
 }
 let jets = [],
   lights = []
 for (let s of [-1, 1]) {
   jets.push(halo(0x56dbff, s * 0.54, 0.22, 2.56, 0.66, 0.59))
-  lights.push(halo(0xff1234, s * 0.63, 0.74, 2.45, 0.95, 0.34))
+  lights.push(halo(0xff1234, s * 0.65, 0.824, 2.45, 1.16, 0.4))
 }
-let traffic = Array.from({ length: 16 }, (_, i) => ({
-  m: car([0xd5d8ee, 0x3171cf, 0xea374a, 0x878392, 0x40286e, 0x1fcbbb][i % 6]),
-}))
+const indicator = new T.MeshBasicMaterial({ color: 0xffb300 })
+const traffic = Array.from({ length: 16 }, (_, i) => {
+  const style = [0, 1, 0, 2, 0, 1, 0, 0][i % 8]
+  const m = car(
+    [
+      0xe8edf9, 0x2362b3, 0xe43d4c, 0xbdb8cd, 0x3d355b, 0x17aabb, 0xe78b33,
+      0x253453,
+    ][i % 8],
+    style,
+  )
+  const light = new T.Mesh(new T.BoxGeometry(0.24, 0.113, 0.03), indicator)
+  const stop = new T.Mesh(
+    new T.BoxGeometry(0.88, 0.046, 0.028),
+    new T.MeshBasicMaterial({ color: 0xff2332 }),
+  )
+  stop.position.set(
+    0,
+    style === 2 ? 1.67 : style === 1 ? 1.46 : 1.224,
+    style === 2 ? 2.296 : style === 1 ? 1.91 : 1.19,
+  )
+  m.add(light, stop)
+  return { m, light, stop }
+})
 const fire = new T.Group(),
   flameTime = { value: 0 }
-player.add(fire)
+coupe.body.add(fire)
 const ribbon = new T.PlaneGeometry(1, 1)
   .rotateX(-Math.PI / 2)
   .translate(0, 0, 0.5)
@@ -474,7 +385,7 @@ let mode = 'intro',
   best = 0,
   muted = false,
   ac,
-  osc,
+  sound,
   gain
 try {
   best = +localStorage.redlineBest || 0
@@ -505,25 +416,32 @@ function setup() {
   nitro = 100
   boost = false
   keys = {}
-  traffic.forEach((a, i) => {
-    a.x = [-4, 4, 0, 8, -8, 4, 0, -4][i % 8]
-    a.z = [17, 23, 53, 61, 81, 104, 135, 143][i % 8] + Math.floor(i / 8) * 160
-    a.v = 21 + (i % 4) * 2
-    a.passed = false
-    a.nearest = Infinity
-  })
+  setGrid(traffic)
+  dynamics = chassis()
+  pull = 0
   $('record').textContent = best ? format(best) : '--:--.---'
 }
-let mobile =
-  innerWidth < 700 ||
-  matchMedia('(pointer:coarse)').matches ||
-  navigator.maxTouchPoints > 0
+function touchLayout() {
+  return (
+    innerWidth < 700 ||
+    matchMedia('(pointer:coarse)').matches ||
+    navigator.maxTouchPoints > 0
+  )
+}
+let mobile = touchLayout()
+addEventListener('resize', () => {
+  mobile = touchLayout()
+  $('touch').hidden = mode !== 'run' || !mobile
+})
 $('help').textContent = mobile
   ? '5 KM   •   AUTO GAS   •   CLOSE PASSES REFILL NITRO'
   : '5 KM　 /　 A D  STEER　 ·　 S  BRAKE　 ·　 SPACE  NITRO　 ·　 P  PAUSE'
 const controls = $('help').textContent
 function screen(state) {
+  idleRendered = false
+  document.body.dataset.state = state
   $('raceInfo').hidden = state !== 'run'
+  $('leftAlert').hidden = $('rightAlert').hidden = true
   $('summary').hidden = state !== 'done'
   if (state === 'done') {
     const results = [
@@ -574,18 +492,20 @@ function screen(state) {
     document
       .querySelectorAll('#touch .on')
       .forEach((b) => b.classList.remove('on'))
-    if (gain) gain.gain.value = 0
+    if (gain) {
+      gain.gain.cancelScheduledValues(ac.currentTime)
+      gain.gain.setTargetAtTime(0, ac.currentTime, 0.018)
+    }
   }
 }
 function audio() {
   if (!ac && window.AudioContext) {
     ac = new AudioContext()
-    osc = ac.createOscillator()
+
     gain = ac.createGain()
     gain.gain.value = 0
-    osc.type = 'triangle'
-    osc.connect(gain).connect(ac.destination)
-    osc.start()
+    gain.connect(ac.destination)
+    sound = powertrain(ac, gain)
   }
   ac?.resume()
 }
@@ -673,28 +593,30 @@ function step(dt) {
       Number(!!(keys.d || keys.arrowright)) -
       Number(!!(keys.a || keys.arrowleft)),
     brake = keys.s || keys.arrowdown
-  boost = !!(keys[' '] || keys.shift) && nitro > 0 && !brake
-  if (boost) nitro = Math.max(0, nitro - dt * [29, 20, 15][tune.Nitro])
-  const power = [0, v > 30 ? 5 : 0, v < 30 ? 7 : 2.5][tune.Engine]
-  v = Math.max(
-    0,
-    v +
-      dt *
-        (brake
-          ? -33
-          : boost
-            ? 24 + power + 6 * (tune.Nitro === 2)
-            : v > tune.top - 19 - (tune.Nitro === 2 ? 5 : 0)
-              ? -12
-              : 13 + power - v * 0.16),
+  run.blocked = traffic.some(
+    (a) => a.z >= 3.5 && a.z < 5.6 && Math.abs(x - a.x) < 1.92 && a.passed,
   )
-  v = Math.min(v, tune.top)
-  vx +=
-    (steer * Math.min(12, v * 0.56) - vx) *
-    Math.min(1, dt * ([10, 14, 8][tune.Stance] + (tune.Aero && v > 35 ? 3 : 0)))
-  x = T.MathUtils.clamp(x + vx * dt, -8.65, 8.65)
-  if (Math.abs(x) >= 8.65)
-    v = Math.max(0, v - dt * (tune.Stance === 2 ? 6 : 17))
+  boost =
+    !!(keys[' '] || keys.shift) &&
+    nitro > 0 &&
+    !brake &&
+    !run.blocked &&
+    hit < 1.3
+  if (boost) nitro = Math.max(0, nitro - dt * [29, 20, 15][tune.Nitro])
+  ;({ x, v, vx } = drive(
+    dynamics,
+    tune,
+    v,
+    vx,
+    x,
+    d,
+    steer,
+    brake,
+    boost,
+    run.drafting,
+    dt,
+  ))
+  trafficStep(traffic, dt, v, x, trafficRandom)
   let marker = Math.floor(d / 250)
   time += dt
   d += v * dt
@@ -706,11 +628,10 @@ function step(dt) {
   if (Math.floor(d / 250) > marker) garage.pay(150)
   notice -= dt
   hit -= dt
-  if (notice <= 0) $('toast').textContent = ''
+  if (notice <= 0 && $('toast').textContent) $('toast').textContent = ''
   for (let l of lights) l.material.opacity = brake ? 1 : 0.46
   run.drafting = false
   for (let a of traffic) {
-    a.z += (a.v - v) * dt
     let gap = Math.abs(a.x - x)
     if (Math.abs(a.z) < 4.48) a.nearest = Math.min(a.nearest, gap)
     if (
@@ -723,13 +644,27 @@ function step(dt) {
       hit <= 0
     )
       run.drafting = true
+    if (gap < 1.92 && a.z >= 3.5 && a.z < 4.48 && (hit > 0 || a.passed)) {
+      v = Math.min(v, a.v)
+      a.z = 4.5
+    }
+    if (a.z < 0 && a.passed && gap < 1.92 && a.z > -4.6) {
+      a.z = -4.6
+      a.v = Math.min(a.v, v)
+    }
     if (Math.abs(a.z) < 4.48 && gap < 1.92 && hit <= 0) {
-      v *= 0.5
+      const glance = Math.abs(a.z) < 4.12
+      const away = Math.sign(x - a.x) || -Math.sign(vx) || 1
+      v = glance ? v * 0.81 : Math.min(v * 0.65, a.v * 0.97)
+      vx = away * (glance ? 6.4 : 3.3)
+      dynamics.pitch = -0.058
+      dynamics.roll = -0.06 * away
+      if (!glance && a.z > 0) a.z = Math.max(a.z, 4.56)
       hit = 1.65
       boost = false
       run.impact()
       cue(125, 28, 0.34, 0.21)
-      flash('IMPACT')
+      flash(glance ? 'SIDESWIPE' : 'IMPACT')
       for (const other of traffic)
         if (Math.abs(other.z) < 6) other.passed = true
     }
@@ -743,26 +678,9 @@ function step(dt) {
         flash('CLOSE PASS  +' + prize + ' CR')
       }
     }
-    if (a.z < -18 || a.z > 440) {
-      a.z = 220 + trafficRandom() * 65
-      a.x = Math.floor(trafficRandom() * 5) * 4 - 8
-      while (
-        traffic.some((b) => b !== a && b.x === a.x && Math.abs(b.z - a.z) < 24)
-      )
-        a.z += 25
-      a.v = 20 + trafficRandom() * 11
-      a.passed = false
-      a.nearest = Infinity
-    }
   }
   ringStep()
-  if (run.drafting) {
-    nitro = Math.min(100, nitro + dt * 22)
-    v = Math.min(tune.top, v + dt * 4)
-  }
-  for (let a of traffic)
-    for (let b of traffic)
-      if (a.x === b.x && b.z > a.z && b.z - a.z < 12) a.v = Math.min(a.v, b.v)
+  if (run.drafting) nitro = Math.min(100, nitro + dt * 22)
   if (d >= 5000) {
     time = run.finish()
     cue(523, 1568, 0.65, 0.13)
@@ -794,64 +712,6 @@ box(0xffffff, 0, 0.022, 0, 19, 0.02, 0.55)
 const finish = bake()
 scene.add(finish)
 import { garageUI } from './garage.js'
-const body = player.children[0],
-  paintAttr = body.geometry.attributes.color,
-  paintIndices = []
-for (let i = 0; i < paintAttr.count; i++)
-  if (paintAttr.getX(i) === 1) paintIndices.push(i)
-for (let s of [-1, 1]) {
-  box(0x101222, s * 0.195, 0.428, -2.37, 0.36, 0.46, 0.035)
-  for (let j = 0; j < 6; j++)
-    box(0x434254, s * (0.05 + 0.055 * j), 0.428, -2.391, 0.016, 0.41, 0.02)
-  box(0x161727, s * 0.61, 0.54, -2.368, 0.407, 0.155, 0.035)
-  box(0xccffff, s * 0.61, 0.55, -2.39, 0.343, 0.04, 0.02, s * 0.1)
-  box(0x11101e, s * 0.945, 0.21, 0, 0.07, 0.1, 2.44)
-  box(0x12101e, s * 0.732, 1.11, 0.05, 0.051, 0.44, 0.105)
-}
-player.add(bake())
-for (let s of [-1, 1]) box(dark, 0.62 * s, 1.1, 1.97, 0.05, 0.36, 0.18)
-box(dark, 0, 1.3, 1.98, 2.08, 0.065, 0.35)
-for (let s of [-1, 1]) box(dark, s * 1.03, 1.3, 1.98, 0.045, 0.21, 0.42)
-const wing = bake(lit)
-player.add(wing)
-for (let s of [-1, 1])
-  for (let z of [-1.52, 1.53]) {
-    add(
-      new T.CylinderGeometry(0.36, 0.36, 0.3, 32),
-      0x0b0913,
-      s * 0.883,
-      0.36,
-      z,
-      Math.PI / 2,
-    )
-    add(
-      new T.CylinderGeometry(0.274, 0.274, 0.31, 32),
-      0x262237,
-      s * 0.885,
-      0.36,
-      z,
-      Math.PI / 2,
-    )
-    for (let j = 0; j < 6; j++)
-      add(
-        new T.BoxGeometry(0.025, 0.52, 0.035).rotateX((j * Math.PI) / 6),
-        0xa9a8c3,
-        s * 1.045,
-        0.36,
-        z,
-      )
-    add(
-      new T.CylinderGeometry(0.073, 0.073, 0.05, 16),
-      0x161225,
-      s * 1.05,
-      0.36,
-      z,
-      Math.PI / 2,
-    )
-  }
-box(0x100e1c, 0, 0.012, 0, 1.95, 0.018, 4.61)
-const wheels = bake(lit)
-player.add(wheels)
 const studio = new T.Scene(),
   lens = new T.PerspectiveCamera(36, 1, 0.1, 100)
 studio.background = new T.Color(0x19142c)
@@ -897,13 +757,7 @@ let tune,
   showTime = 0
 const garage = garageUI($, (build) => {
   tune = build
-  wing.visible = !!build.Aero
-  for (let m of player.children)
-    m.position.y =
-      (m.userData.base ??= m.position.y) + (m === wheels ? 0 : build.height)
-  let color = new T.Color(build.paint)
-  for (let i of paintIndices) paintAttr.setXYZ(i, color.r, color.g, color.b)
-  paintAttr.needsUpdate = true
+  coupe.apply(build)
 })
 $('raceGarage').onclick = () => {
   if (mode === 'run') {
@@ -914,12 +768,17 @@ $('raceGarage').onclick = () => {
 $('shop').onclick = () => {
   $('summary').hidden = true
   returnMode = mode
+  idleRendered = false
   mode = 'garage'
+  document.body.dataset.state = 'garage'
+  coupe.pose(idle, 0, 0)
+  $('shade').className = ''
   studio.add(player)
   for (let el of ['menu', 'title', 'best']) $(el).hidden = true
   document.querySelector('nav').hidden = true
   $('garage').hidden = false
   player.position.set(0, 0, 0)
+  for (const light of lights) light.material.opacity = 0.46
   player.visible = true
   player.rotation.set(0, angle, 0)
   exhaust(0)
@@ -952,7 +811,8 @@ function showroom(now, dt) {
   let w = innerWidth,
     h = innerHeight,
     tall = w <= 700 && h >= w
-  if (drag === null && now > showTime) angle -= dt * 0.19
+  if (drag === null && now > showTime && !minimalMotion.matches)
+    angle -= dt * 0.19
   player.rotation.y = angle
   let offset = tall ? 0 : Math.min(0.4 * w, 430) / 2 + 0.03 * w
   lens.setViewOffset(w, h, -offset, tall ? h * 0.243 : 0, w, h)
@@ -970,17 +830,38 @@ function structure(type) {
     let z = 12 - i * 8
     const cyan = type === 1 ? 0x5cfaff : 0xff4390
     for (let s of [-1, 1]) {
-      box(0x18162f, 10.24 * s, 4, z, 0.52, 8, 8)
+      box(0x18162f, 10.24 * s, 4, z, 0.52, 8, 8.02)
+      box(0x30244a, 9.91 * s, 1.31, z, 0.17, 0.63, 8.01)
+      box(0x282344, 9.91 * s, 5.93, z, 0.14, 1.5, 8.01)
+      box(0x44305a, 9.76 * s, 6.64, z, 0.09, 0.08, 8.01)
+      box(0x27203b, 8.97 * s, 7.08, z, 0.24, 2.65, 8.01, -s * 0.82)
+      box(cyan, 8.77 * s, 6.99, z, 0.06, 0.094, 8.01)
+      for (const sign of [-1, 1]) {
+        add(
+          new T.BoxGeometry(0.05, 0.97, 0.22).rotateX(sign * 0.76),
+          cyan,
+          s * 9.79,
+          3.64 + sign * 0.335,
+          z + 3,
+        )
+        add(
+          new T.BoxGeometry(0.05, 0.97, 0.22).rotateX(sign * 0.76),
+          cyan,
+          s * 9.79,
+          3.64 + sign * 0.335,
+          z + 2,
+        )
+      }
       box(0x32264a, s * 9.88, 4, z, 0.24, 8, 0.55)
       box(cyan, s * 9.73, 4, z, 0.08, 7, 0.19)
       box(cyan, s * 9.93, 2, z, 0.07, 0.07, 8)
       box(0x9f6cfa, s * 7.7, 7.62, z, 3, 0.08, 0.24)
       box(0xffefe2, s * 3, 7.85, z, 0.14, 0.06, 5)
     }
-    box(0x1a1739, 0, 8, z, 21, 0.22, 8)
+    box(0x1a1739, 0, 8, z, 21, 0.22, 8.02)
     box(0x452859, 0, 7.72, z, 20, 0.12, 0.32)
   }
-  return bake()
+  return bake(curveMaterial(flat.clone()))
 }
 const tunnels = [structure(1), structure(2)]
 for (let s of [-1, 1]) {
@@ -1002,15 +883,14 @@ for (let s of [-1, 1]) {
     }
 }
 box(0x46213c, 0, 24, 0, 22, 1.5, 2)
-const tower = bake()
+const tower = bake(curveMaterial(flat.clone()))
 const structures = tiles.map(() => {
   const pieces = [...tunnels, tower].map((m) => m.clone())
   scene.add(...pieces)
   return pieces
 })
 function routeTile(m, i) {
-  const station = Math.floor((d + 47) / 32)
-  const n = station - ((station - i + 300) % 10)
+  const n = chunkIndex(d, i)
   const at = n * 32
   m.position.z = d - at
   const type =
@@ -1089,7 +969,9 @@ function ringStep() {
     const eta = (nextRing - d) / Math.max(40, v)
     const lanes = [-8, -4, 0, 4, 8].filter((lane) =>
       traffic.every(
-        (a) => a.x !== lane || Math.abs(a.z + a.v * eta - (nextRing - d)) > 14,
+        (a) =>
+          (a.lane !== lane && a.target !== lane) ||
+          Math.abs(a.z + a.v * eta - (nextRing - d)) > 14,
       ),
     )
     if (lanes.length)
@@ -1113,13 +995,13 @@ function ringStep() {
 }
 function ringClear() {
   return traffic.every(
-    (a) => a.x !== ringLane || Math.abs(a.z - (nextRing - d)) > 4,
+    (a) => Math.abs(a.x - ringLane) > 2 || Math.abs(a.z - (nextRing - d)) > 4,
   )
 }
 function ringView() {
   pickup.visible = mode === 'run' && ringLane !== null && ringClear()
   if (pickup.visible) {
-    pickup.position.set(ringLane, 1.26, d - nextRing)
+    pickup.position.set(ringLane + horizon(d, nextRing - d), 1.26, d - nextRing)
     bolt.rotation.y = 0.52 * Math.sin(time * 5)
     rim.scale.setScalar(1 + 0.04 * Math.sin(time * 8))
   }
@@ -1132,10 +1014,17 @@ function raceView() {
   ghost.visible =
     !!replay && replay.distance > d + 2 && replay.distance < d + 155
   if (ghost.visible) {
-    ghost.position.set(replay.x, 0, d - replay.distance)
+    ghost.position.set(
+      replay.x + horizon(d, replay.distance - d),
+      0,
+      d - replay.distance,
+    )
     ghostMat.opacity = Math.min(0.28, (replay.distance - d - 2) / 24)
   }
-  gates.forEach((gate, i) => (gate.position.z = d - 1000 * (i + 1)))
+  gates.forEach((gate, i) => {
+    gate.position.z = d - 1000 * (i + 1)
+    gate.position.x = horizon(d, -gate.position.z)
+  })
   $('shade').className = active
     ? hit > 1.3
       ? 'impact'
@@ -1145,12 +1034,8 @@ function raceView() {
     : ''
   if (!active) return
   if (gain && mode === 'run') {
-    gain.gain.setTargetAtTime(muted ? 0 : 0.055, ac.currentTime, 0.04)
-    osc.frequency.setTargetAtTime(
-      46 + v * 1.2 + (v % 16) * 4,
-      ac.currentTime,
-      0.05,
-    )
+    gain.gain.setTargetAtTime(muted ? 0 : 0.135, ac.currentTime, 0.04)
+    sound(dynamics, boost, tune.Engine)
   }
   const s = Math.min(4, Math.floor(d / 1000))
   $('sector').textContent = '0' + (s + 1) + ' / ' + sectors[s]
@@ -1162,26 +1047,54 @@ function raceView() {
       ? ''
       : (diff > 0 ? '+' : '') + diff.toFixed(2) + ' S  /  GHOST'
   $('delta').style.color = diff > 0 ? '#ffac99' : '#73faff'
-  $('draft').textContent = run.drafting ? 'SLIPSTREAM  + NITRO' : ''
+  $('draft').textContent = run.blocked
+    ? 'STEER TO PASS'
+    : run.drafting
+      ? 'SLIPSTREAM  + NITRO'
+      : ''
+  for (const side of [-1, 1]) {
+    const adjacent = traffic.some(
+      (a) =>
+        a.z > -5 &&
+        a.z < 4.5 &&
+        (a.x - x) * side > 0 &&
+        (a.x - x) * side < 4.95,
+    )
+    $(side < 0 ? 'leftAlert' : 'rightAlert').hidden = !adjacent
+  }
   $('combo').hidden = !run.combo
   $('mult').textContent = '×' + run.combo + ' CLOSE PASS'
   $('chain').style.transform = 'scaleX(' + run.comboLeft / 5 + ')'
+  $('gear').textContent = dynamics.gear
+  $('rev').style.width = Math.min(100, dynamics.rpm / 76) + '%'
   $('speed').textContent = Math.round(v * 3.6)
   $('distance').textContent = (d / 1000).toFixed(2) + ' / 5 KM'
   $('clock').textContent = format(time)
   $('fuel').style.width = nitro + '%'
 }
 
+const sunset = new T.Color(0xff9370),
+  tunnelFog = new T.Color(0x322353)
+let pull = 0
 setup()
-let prev = performance.now(),
-  pull = 0
+let prev = performance.now()
 function frame(now) {
   let dt = Math.max(0, (now - prev) / 1000)
   prev = now
-  if (dt > 1 && mode === 'run') pause()
+  if (dt > 3 && mode === 'run') pause()
   const frameDt = Math.min(dt, 0.1)
+  if (mode === 'run') adjustPixels(dt)
+  if (
+    (mode === 'intro' || mode === 'pause' || mode === 'done') &&
+    idleRendered
+  ) {
+    requestAnimationFrame(frame)
+    return
+  }
+  idleRendered = mode === 'intro' || mode === 'pause' || mode === 'done'
+
   if (mode === 'garage') {
-    showroom(now, dt)
+    showroom(now, frameDt)
     requestAnimationFrame(frame)
     return
   }
@@ -1195,26 +1108,62 @@ function frame(now) {
   tiles.forEach(routeTile)
   raceView()
   finish.position.z = d - 5000
-  asphalt.offset.y = -d / 32
-  for (let a of traffic) {
-    a.m.position.set(a.x, 0, -a.z)
-    a.m.visible = a.z < 220 && a.z > -6
+  const night = nightLevel(d)
+  scene.fog.color.copy(sunset).lerp(tunnelFog, night)
+  scene.fog.density = 0.0076 + night * 0.004
+  sun.intensity = 2.1 - night * 1.67
+  finish.position.x = horizon(d, 5000 - d)
+  world.update(d, x, keys.s || keys.arrowdown, boost)
+  for (const a of traffic) {
+    a.m.visible = a.z < 218 && a.z > -5.7
+    if (!a.m.visible) continue
+    a.m.position.set(a.x + horizon(d, a.z), 0, -a.z)
+    a.m.rotation.y =
+      -Math.atan2(a.dx, a.v) - Math.atan(horizon(d, a.z + 1) - horizon(d, a.z))
+    a.light.visible = a.z < 140 && !!a.signal && (time * 2.8) % 1 < 0.61
+    a.light.position.set(0.784 * a.signal, 0.784, 2.422)
+    a.stop.visible = a.braking
   }
-  player.position.x = x
-  player.rotation.y = -vx * 0.012
-  player.rotation.z = -vx * 0.004
-  player.visible = mode !== 'run' || hit <= 0 || Math.floor(hit * 12) % 3 !== 1
-  exhaust(now)
-  pull += ((boost ? 1 : 0) - pull) * (1 - Math.exp(-7 * frameDt))
-  let intro = mode === 'intro',
+  const intro = mode === 'intro',
     portrait = cam.aspect < 1,
-    shake = mode === 'run' ? Math.max(0, hit - 1.25) : 0
-  cam.position.set(
-    x * 0.93 + (intro ? -0.95 : 0) + shake * (rand() - 0.5),
-    intro ? 1.94 : 2.95,
-    (portrait ? 7.45 : 7.35) + (intro ? 0 : 2.45) + pull,
-  )
-  cam.rotation.set(intro ? -0.052 : -0.105, intro ? -0.126 : 0, -vx * 0.002)
+    shake =
+      mode === 'run' && !minimalMotion.matches ? Math.max(0, hit - 1.31) : 0
+  player.position.x = x
+  player.rotation.y = intro ? (portrait ? 0.29 : 0.36) : dynamics.yaw
+  coupe.pose(dynamics, d, night)
+  exhaust(now)
+  pull +=
+    ((boost && !minimalMotion.matches ? 1 : 0) - pull) *
+    (1 - Math.exp(-7 * frameDt))
+  const lensFov = intro
+    ? portrait
+      ? 64
+      : 50
+    : (portrait ? 65 : 51) + Math.min(1, v / 75) * 8 + pull * 5
+  if (Math.abs(cam.fov - lensFov) > 0.01) {
+    cam.fov = lensFov
+    cam.updateProjectionMatrix()
+  }
+  const sway = dynamics.road * 99
+  if (intro) {
+    cam.position.set(
+      -0.46,
+      portrait ? 1.59 : 1.42,
+      portrait ? Math.max(7.66, 3.37 / cam.aspect) : 6.8,
+    )
+    cam.rotation.set(-0.048, portrait ? -0.127 : -0.107, 0)
+  } else {
+    cam.position.set(
+      x * 0.947 - dynamics.yaw * -1.12 + shake * (rand() - 0.5),
+      2.58 + v * 0.006 + shake * (rand() - 0.5) * 0.5,
+      (portrait ? 8.58 : 8.82) + pull * 0.73,
+    )
+    cam.rotation.set(
+      -0.105 - dynamics.pitch * 0.25,
+      -0.2 * sway + dynamics.yaw * 0.12,
+      minimalMotion.matches ? 0 : dynamics.roll * 0.32 - sway * 0.036,
+    )
+  }
   renderer.render(scene, cam)
   requestAnimationFrame(frame)
 }

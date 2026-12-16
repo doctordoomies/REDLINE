@@ -26,4 +26,10 @@ Three.js and Barlow Condensed are bundled with their respective license files.
 - Collect cyan rings for 125 credits and 45% nitro. Traffic can obstruct a ring.
 - Complete a run to record a ghost. The fastest recorded replay is saved locally. Negative splits mean you are ahead. Older personal best times without a replay remain on the title screen.
 
-Run the mechanics tests with Node.js 24 using `node --test race.test.mjs`.
+## Driving and traffic
+
+Watch for amber turn signals before passing. Traffic can change lanes to overtake and will cancel a move if the gap closes. Amber arrows at the edges of the screen show nearby traffic alongside the car. After hitting a slower car, steer around it before using nitro.
+
+The highway bends through two tunnels and a bridge. Steer gently into the bend at high speed. Steering response depends on ride height, braking and the rear wing. The gearbox shifts automatically.
+
+Run all mechanics tests with Node.js 24 using `node --test *.test.mjs`.

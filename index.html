@@ -251,7 +251,8 @@
   <small id="distance"></small><span id="clock"></span><br /><span
     id="speed"
   ></span>
-  KM/H
+  KM/H <b id="gear"></b>
+  <div id="rpm"><div id="rev"></div></div>
   <div id="bar"><div id="fuel"></div></div>
   <small>NITRO</small>
   <div id="earned"></div>
@@ -265,6 +266,12 @@
   <div id="route"><div id="progress"></div></div>
   <div id="delta"></div>
   <div id="draft"></div>
+</div>
+<div id="leftAlert" class="blind" aria-label="Car alongside on left" hidden>
+  ‹
+</div>
+<div id="rightAlert" class="blind" aria-label="Car alongside on right" hidden>
+  ›
 </div>
 <div id="summary" hidden></div>
 <nav>
@@ -295,6 +302,7 @@
   ><button data-key="s">BRAKE</button><button data-key=" ">NITRO</button>
 </div>
 <link rel="stylesheet" href="garage.css?v=4" />
+<link rel="stylesheet" href="express.css" />
 <section id="garage" hidden>
   <header>
     <button id="back">‹ BACK</button>
@@ -316,4 +324,4 @@
     <button id="buy"></button>
   </div>
 </section>
-<script type="module" src="game.js?v=5"></script>
+<script type="module" src="game.js?v=6"></script>
