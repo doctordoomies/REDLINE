@@ -45,10 +45,16 @@ export function drive(
   draft,
   dt,
 ) {
+  // Garage stats arrive as numbers. Older callers pass only slot indices,
+  // so every default reproduces the original factory and upgrade values.
+  const induction = tune.induction ?? tune.Engine,
+    boostTop = tune.boostTop ?? (tune.Nitro === 2 ? 5 : 0),
+    boostAccel = tune.boostAccel ?? (tune.Nitro === 2 ? 6 : 0)
   const bend = curvature(d),
-    handling = [1, 1.19, 0.85][tune.Stance]
-  const grip =
-    handling * (1 + (tune.Aero ? 0.14 : 0) * clamp((speed - 25) / 25, 0, 1))
+    handling =
+      (tune.handling ?? [1, 1.19, 0.85][tune.Stance]) * (tune.grip ?? 1)
+  const aero = tune.aero ?? (tune.Aero ? 0.14 : 0)
+  const grip = handling * (1 + aero * clamp((speed - 25) / 25, 0, 1))
   state.wheel = approach(state.wheel, input, (input ? 16 : 22) * grip, dt)
   const turn = state.wheel
   const maxSide = Math.min(
@@ -65,14 +71,15 @@ export function drive(
   // and resource consumption always use the normal fixed timestep.
   const sunset = sunsetPower(hourAt(d))
   const scale = 1 + peakBonus * sunset
-  const vmax = (tune.top - 19 - (tune.Nitro === 2 ? 5 : 0)) * scale
+  const vmax = (tune.top - 19 - boostTop) * scale
   const power =
-    tune.Engine === 1
+    (induction === 1
       ? 5.4 * clamp((speed - 17) / 14, 0, 1)
-      : tune.Engine === 2
+      : induction === 2
         ? 6.7 - 4.1 * clamp(speed / 37, 0, 1)
-        : 0
-  const torque = 13.1 + 6 * sunset + power - 9.7 * (speed / vmax) ** 1.5
+        : 0) * (tune.power ?? 1)
+  const torque =
+    13.1 + (tune.torque ?? 0) + 6 * sunset + power - 9.7 * (speed / vmax) ** 1.5
   if (speed > ratios[state.gear] + 0.25 && state.gear < 8) {
     state.gear++
     state.shift = 0.105
@@ -82,9 +89,9 @@ export function drive(
   const rpm = clamp(speed / ratios[state.gear], 0, 1)
   state.rpm = approach(state.rpm, 950 + 6630 * rpm, 24, dt)
   let ax = brake
-    ? -31
+    ? -(tune.brake ?? 31)
     : boost
-      ? 23 + 6 * sunset + power + (tune.Nitro === 2 ? 6 : 0)
+      ? 23 + 6 * sunset + power + boostAccel
       : speed > vmax
         ? -9
         : torque * (state.shift > 0 ? 0.25 : 1)
@@ -101,7 +108,7 @@ export function drive(
     nx = sign * 8.64
     v = Math.max(
       0,
-      v - (tune.Stance === 2 ? 0.4 : 1) * (dt * 15 + severity * 0.39),
+      v - (tune.wall ?? (tune.Stance === 2 ? 0.4 : 1)) * (dt * 15 + severity * 0.39),
     )
     vx = -sign * severity * 0.16
     if (severity > 2) state.scrub = 0.28

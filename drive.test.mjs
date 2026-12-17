@@ -137,3 +137,18 @@ test('a driver cancels an announced pass if the player closes on the target lane
   assert.equal(passing.target, 0)
   assert.equal(passing.signal, 0)
 })
+
+test('numeric garage stats override slot defaults in the expected direction', () => {
+  const stopping = (tune) => simulate(3, tune, 0, true, false, 60).d
+  assert.ok(stopping({ ...stock, brake: 38 }) < stopping(stock) - 5)
+  // Explicit values equal to the slot defaults leave the car unchanged.
+  const explicit = { ...stock, induction: 0, handling: 1, grip: 1, aero: 0 }
+  assert.deepEqual(simulate(4, explicit, 1), simulate(4, stock, 1))
+  const swerve = (tune) => simulate(0.3, tune, 1, false, false, 45).x
+  assert.ok(swerve({ ...stock, grip: 1.12 }) > swerve(stock))
+  assert.ok(simulate(3, { ...stock, torque: 2 }).v > simulate(3).v)
+  assert.ok(
+    simulate(3, { ...stock, induction: 1, top: 91, power: 1.2 }, 0, false, false, 30).v >
+      simulate(3, { ...stock, Engine: 1, top: 91 }, 0, false, false, 30).v,
+  )
+})

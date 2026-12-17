@@ -1,16 +1,16 @@
-// Seconds from confirmation. An empty induction slot skips extraction.
-// Returning to the factory tune only releases the outgoing kit.
+// Seconds from confirmation. An empty induction or body-kit slot skips
+// extraction. Returning to the factory part only releases the outgoing kit.
+// Engine tunes without hardware (an ECU map) leave the slot empty.
 const unit = (x) => Math.max(0, Math.min(1, x))
 const ease = (x) => x * x * (3 - 2 * x)
 export function fitFrame(event, time) {
   const { tab, before, after, name, oldName } = event
   const paint = tab === 'Paint'
-  const remove =
-    !paint &&
-    before[tab] !== after[tab] &&
-    (tab !== 'Engine' || before.Engine !== 0)
-  const incoming = tab !== 'Engine' || after.Engine !== 0
-  const firstKit = tab === 'Engine' && before.Engine === 0 && incoming
+  const slot = tab === 'Engine' || tab === 'Body'
+  const empty = (b) => slot && !(b.looks ?? b)[tab]
+  const remove = !paint && before[tab] !== after[tab] && !empty(before)
+  const incoming = !empty(after)
+  const firstKit = slot && empty(before) && incoming
   const start = remove ? 1.24 : 0.36
   const seated = start + (paint ? 1.56 : incoming ? 1.45 : 0.62)
   const progress = unit(time / seated),
@@ -25,7 +25,11 @@ export function fitFrame(event, time) {
     : paint
       ? 'Applying ' + name
       : !incoming
-        ? 'Restoring factory tune'
+        ? tab === 'Engine' && after.Engine
+          ? 'Flashing ' + name
+          : tab === 'Body'
+            ? 'Restoring factory body'
+            : 'Restoring factory tune'
         : until < 0.43
           ? 'Aligning ' + name
           : 'Fitting ' + name

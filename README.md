@@ -2,7 +2,7 @@
 
 [Play the game](https://redline-sunset-7x42.doctordoomies.chatgpt.site)
 
-Race a stylized BMW M4 through 5 km of traffic. Close passes recharge nitro. Earn credits and customize the engine, ride height, nitro, wing, rims and paint in the garage.
+Race a stylized BMW M4 or M5 through 5 km of traffic. Close passes recharge nitro. Earn credits to buy cars and to fit engines, suspension, nitro, aero, body kits, tires, brakes, rims and paint in the garage.
 
 ## Run locally
 
@@ -19,12 +19,21 @@ From the repository root, run `python3 -m http.server 8000` and open http://loca
 
 Open **Garage → Engine → Twin turbo** and choose **Test fit** to watch both turbos drop into the bay. Test fits work at zero credits and leave the saved build alone. **Buy & equip** commits the upgrade immediately. You can skip the animation or leave mid-install. Parts you already own are free to refit.
 
-- **Engine** opens the hood. Switching between Twin turbo and Supercharger pulls the installed kit first. Choose Factory to remove it.
-- **Stance** pulls the front wheel away to show the spring and damper. **Rims** separates the wheel face from the brake. The rim designs are cosmetic.
-- **Nitro** opens the trunk to reveal the tank rack. **Aero** separates the lip or GT wing from its mounts.
-- **Paint** sweeps the selected finish across the body.
+- **Engine** opens the hood. Switching between Twin turbo and Supercharger pulls the installed kit first. Choose Factory to remove it. ECU tunes such as Stage 1 flash without removing hardware.
+- **Stance** pulls the front wheel away to show the spring and damper. Track coilovers add the most grip.
+- **Nitro** opens the trunk to reveal the tank rack. Twin-stage fits two tanks.
+- **Aero** separates the lip, ducktail or GT wing from its mounts.
+- **Body** spreads the splitter, skirts, diffuser and hood vents apart. Body kits look the part and also change the car: more downforce, grip and, on the M5, more torque.
+- **Tires** and **Brakes** slide the wheel off its hub. Tire compounds trade grip against launch and wall contact. Upgraded tires carry a colored sidewall stripe. Brake upgrades shorten stopping distance and change caliper colors.
+- **Rims** separates the wheel face from the brake. **Paint** sweeps the selected finish across the body. Rims and paint are cosmetic and never change performance.
 
-Drag to rotate. Choose **View car** for the whole M4, then **Inspect part** to zoom back in. Select the category again to see its exploded view. **Back** or Escape restores your equipped build. Opening the garage during a race pauses the clock until you resume.
+Drag to rotate. Choose **View car** for the whole car, then **Inspect part** to zoom back in. Select the category again to see its exploded view. **Back** or Escape restores your equipped build. Opening the garage during a race pauses the clock until you resume.
+
+## Cars and performance index
+
+Use the arrows beside the car name to switch cars. The M4 Coupe is free. The M5 Sedan costs 24,000 CR. It is heavier and slower to turn, but it has more torque, a higher top speed and stronger brakes. Its parts list differs from the M4's: Competition map, Stage 2 turbos, a twin-screw blower, a Competition kit and a CS carbon kit. You can test fit and preview parts on a car before you buy it. Each car keeps its own parts and build.
+
+Every build has a performance index (PI) from 100 to 999 and a class: D, C, B, A, S1, S2 or X. The game measures the index by driving the car's physics: 0–100 km/h, boost top speed, a lane swerve at 45 m/s, stopping distance from 100 km/h and nitro time. While you preview a part, the bars show what it gains in lime and what it costs in red. A stock M4 rates C 594, and a fully upgraded M5 rates S2 938.
 
 Progress and personal bests are saved in browser storage for each site separately.
 
@@ -34,7 +43,7 @@ Three.js and Barlow Condensed are bundled with their respective license files.
 
 One 5 km race covers a full day. The clock follows distance, so every driver reaches sunset at the same point and pausing or visiting the garage freezes the cycle. Daylight, dusk, moonlight, headlamps and tunnel lighting affect the car, city and road.
 
-The orange section of the route marks Harbor Bridge. From 2 to 3 km (17:00–20:00 on the HUD), the M4 gains acceleration and up to 25% more top speed. With the stock setup the normal cap rises from 223 to 279 km/h. Nitro stacks with the bonus. The timer, braking, traffic and nitro consumption keep their usual rates.
+The orange section of the route marks Harbor Bridge. From 2 to 3 km (17:00–20:00 on the HUD), your car gains acceleration and up to 25% more top speed. With the stock setup the normal cap rises from 223 to 279 km/h. Nitro stacks with the bonus. The timer, braking, traffic and nitro consumption keep their usual rates.
 
 ## Racing tips
 

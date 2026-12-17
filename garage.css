@@ -819,3 +819,179 @@ body[data-state='garage'] #shade {
     transition: none !important;
   }
 }
+
+/* Cars, Performance Index classes and stat bars */
+#model {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#model button {
+  width: 34px;
+  height: 34px;
+  font: 24px r;
+  color: #e5e1f5;
+  background: #201d34;
+  border: 1px solid #767095;
+}
+#model button:hover:not(:disabled) {
+  color: #161326;
+  background: var(--lime);
+}
+#carName {
+  min-width: 6.4em;
+  text-align: center;
+  transform: skew(-8deg);
+}
+.grade {
+  display: inline-grid;
+  place-items: center;
+  min-width: 30px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 3px;
+  font: 900 13px Arial;
+  font-style: normal;
+  color: #12102a;
+  background: var(--grade, #8c86ad);
+}
+.grade.D {
+  --grade: #5ad2ff;
+}
+.grade.C {
+  --grade: #ffd84a;
+}
+.grade.B {
+  --grade: #ff9b3d;
+}
+.grade.A {
+  --grade: #ff5068;
+}
+.grade.S1 {
+  --grade: #b46bff;
+}
+.grade.S2 {
+  --grade: #4b8dff;
+}
+.grade.X {
+  --grade: #4dff9a;
+}
+#tabs {
+  grid-template-columns: repeat(5, 1fr);
+}
+#tabs button {
+  height: auto;
+  padding: clamp(6px, 1vh, 10px) 0 clamp(7px, 1.1vh, 11px);
+}
+#tabs svg {
+  width: 20px;
+  height: 20px;
+  margin-bottom: 3px;
+}
+#choices.many {
+  grid-auto-rows: clamp(38px, 4.9vh, 48px);
+  min-height: 0;
+}
+#choices.swatches {
+  grid-template-rows: none;
+  grid-auto-rows: clamp(70px, 9.2vh, 86px);
+}
+#choices.swatches button {
+  gap: 5px;
+  padding-bottom: 7px;
+  font-size: 13px;
+  line-height: 1.05;
+}
+@media (max-height: 820px) {
+  #rates {
+    display: none;
+  }
+}
+#stats .rating {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: clamp(4px, 0.9vh, 9px);
+  font: 700 15px Arial;
+  color: #fff;
+}
+#stats .rating em {
+  font-style: normal;
+  font-size: 11px;
+}
+#stats .up {
+  color: var(--lime);
+}
+#stats .down {
+  color: #ff6b7c;
+}
+#stats .bar {
+  display: grid;
+  grid-template-columns: 76px 1fr 74px;
+  align-items: center;
+  gap: 8px;
+  height: clamp(14px, 1.95vh, 18px);
+  color: #c3bfd9;
+}
+#stats .bar span {
+  text-align: right;
+  color: #e9e6f8;
+}
+#stats .bar i {
+  position: relative;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: #ffffff14;
+}
+/* Fitted level in white, an upgrade's gain in lime, a loss in red. */
+#stats .bar i:before,
+#stats .bar i:after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+}
+#stats .bar i:before {
+  width: max(var(--now), var(--next));
+  background: #e7e3ff;
+}
+#stats .bar.up i:before {
+  background: var(--lime);
+}
+#stats .bar.down i:before {
+  background: #ff5a6e;
+}
+#stats .bar i:after {
+  width: min(var(--now), var(--next));
+  background: #e7e3ff;
+}
+@media (max-height: 735px), (max-width: 760px) {
+  #stats .bar {
+    height: 15px;
+  }
+  #stats .rating {
+    margin-bottom: 5px;
+  }
+}
+/* Keep the car switcher on phones, in place of the wordmark. */
+@media (max-width: 900px) and (orientation: portrait) {
+  #model {
+    display: flex;
+    margin-left: auto;
+    font-size: 0.8em;
+    gap: 6px;
+  }
+  #model button {
+    width: 30px;
+    height: 30px;
+  }
+  #carName {
+    min-width: 0;
+  }
+  #wordmark {
+    display: none;
+  }
+  #wallet {
+    margin-left: 0;
+  }
+}

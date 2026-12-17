@@ -1,6 +1,6 @@
 import * as T from './three.js'
-import { makeHardware } from './hardware.js'
-import { fitFrame } from './fit.js'
+import { makeHardware } from './hardware.js?v=10'
+import { fitFrame } from './fit.js?v=10'
 
 // Local focal point, yaw, pitch and minimum width and height in metres.
 // The camera frames the space left over by the controls in both orientations.
@@ -12,11 +12,27 @@ const shots = {
   Aero: [0, 1.25, 2, -0.46, 0.33, 2.97, 1.76],
   Rims: [1.2, 0.41, -1.48, -0.94, 0.16, 1.75, 1.34],
   Paint: [0, 0.72, 0, -1.16, 0.24, 6.45, 3.2],
+  Body: [0, 0.55, -0.25, -0.62, 0.2, 6.3, 2.9],
+  Tires: [1.3, 0.4, -1.48, -1.05, 0.14, 1.9, 1.4],
+  Brakes: [1.0, 0.42, -1.48, -1.2, 0.14, 1.75, 1.3],
 }
 const clamp = (n) => Math.max(0, Math.min(1, n))
 const ease = (t) => t * t * (3 - 2 * t)
 const settle = (a, b, s) => (Math.abs(b - a) < 0.0005 ? b : a + (b - a) * s)
-const closed = { Engine: 0, Stance: 0, Nitro: 0, Aero: 0, Rims: 0, Paint: 0 }
+const closed = {
+  Engine: 0,
+  Stance: 0,
+  Nitro: 0,
+  Aero: 0,
+  Body: 0,
+  Tires: 0,
+  Brakes: 0,
+  Rims: 0,
+  Paint: 0,
+}
+// Builds carry each part's visual look; plain slot indices also work.
+const looks = (build) => build.looks ?? build
+const wheelTabs = ['Stance', 'Rims', 'Tires', 'Brakes']
 
 // Reuse the same guide rails across all exploded views.
 function guides() {
@@ -56,7 +72,7 @@ function guides() {
 }
 
 export function createWorkshop(coupe, parts, lens, $, motion, cue) {
-  const { car, body, hood, deck, wing, lip, foil, paint, wheels } = coupe
+  const { car, body, hood, deck, wing, lip, duck, foil, paint, wheels } = coupe
   const front = wheels.find((w) => w.side === 1 && w.z < 0)
   const view = shots.Car.slice(),
     reveal = { ...closed },
@@ -212,7 +228,7 @@ export function createWorkshop(coupe, parts, lens, $, motion, cue) {
     const tx = x * Math.cos(angle) + z * Math.sin(angle)
     const tz = z * Math.cos(angle) - x * Math.sin(angle)
     const ty =
-      y + body.position.y * (tab === 'Stance' || tab === 'Rims' ? 0.25 : 0.77)
+      y + body.position.y * (wheelTabs.includes(tab) && !full ? 0.25 : 0.77)
     const range =
       (Math.max(width / layout.width, height / layout.height) * h) /
       (2 * Math.tan((Math.PI * lens.fov) / 360))
@@ -227,12 +243,13 @@ export function createWorkshop(coupe, parts, lens, $, motion, cue) {
 
   function enginePose(E, move, away, shift, lines, spin) {
     const { cover, twins, blower } = hardware
+    const kit = looks(active).Engine
     const rise = ease(clamp((E - 0.24) / 0.64)),
       lift = rise * move,
       unit = 1 - away * 0.96
-    cover.visible = active.Engine !== 2
-    cover.position.y = 0.753 + lift * (active.Engine === 0 ? 0.242 : 0.047)
-    if (lines && !active.Engine && lift > 0.1) {
+    cover.visible = kit !== 2
+    cover.position.y = 0.753 + lift * (kit === 0 ? 0.242 : 0.047)
+    if (lines && !kit && lift > 0.1) {
       for (const s of [-1, 1])
         rails.line(
           0.128 * s,
@@ -244,7 +261,7 @@ export function createWorkshop(coupe, parts, lens, $, motion, cue) {
         )
     }
     twins.forEach(({ housing, impeller }, i) => {
-      housing.visible = active.Engine === 1 && rise > 0.01
+      housing.visible = kit === 1 && rise > 0.01
       if (!housing.visible) return
       const side = i ? 1 : -1
       const raised = rise * clamp(move * (i ? 1.28 : 1))
@@ -267,7 +284,7 @@ export function createWorkshop(coupe, parts, lens, $, motion, cue) {
         )
     })
     const { compressor, inlet, pulley } = blower
-    compressor.visible = active.Engine === 2 && rise > 0.01
+    compressor.visible = kit === 2 && rise > 0.01
     compressor.scale.setScalar(unit)
     compressor.position.set(
       -1.9 * shift,
@@ -295,7 +312,7 @@ export function createWorkshop(coupe, parts, lens, $, motion, cue) {
   }
   function nitroPose(N, move, away, shift, lines) {
     hardware.bottlesByLevel.forEach(({ carrier, tanks }, i) => {
-      carrier.visible = i === active.Nitro
+      carrier.visible = i === looks(active).Nitro
       if (!carrier.visible) return
       const pop = ease(clamp((N - 0.26) / 0.68)) * move
       carrier.position.set(
@@ -305,7 +322,7 @@ export function createWorkshop(coupe, parts, lens, $, motion, cue) {
       )
       carrier.scale.setScalar(1 - away * 0.96)
       for (const [j, tank] of tanks.entries()) {
-        tank.position.z = i === 2 ? (j ? -1 : 1) * (0.126 + 0.065 * pop) : 0
+        tank.position.z = i >= 2 ? (j ? -1 : 1) * (0.126 + 0.065 * pop) : 0
         tank.rotation.x = -0.32 * pop
       }
       if (lines && pop > 0.1)
@@ -330,7 +347,7 @@ export function createWorkshop(coupe, parts, lens, $, motion, cue) {
     strut.visible = S > 0.1
     if (strut.visible) {
       shocks.forEach(({ damper, spring, cap }, i) => {
-        damper.visible = active.Stance === i
+        damper.visible = looks(active).Stance === i
         if (!damper.visible) return
         const lift = travel * move,
           unit = 1 - away * 0.96
@@ -339,7 +356,7 @@ export function createWorkshop(coupe, parts, lens, $, motion, cue) {
           0.064 * lift + 0.38 * away,
           2.1 * shift,
         )
-        damper.scale.set(unit, unit * (1 + [0, -0.12, 0.18][i]), unit)
+        damper.scale.set(unit, unit * (1 + [0, -0.12, 0.18, -0.07][i]), unit)
         spring.position.y = 0.069 * lift
         cap.position.y = 0.245 + 0.177 * lift
         if (lines && lift > 0.15) {
@@ -391,6 +408,33 @@ export function createWorkshop(coupe, parts, lens, $, motion, cue) {
         )
   }
 
+  // Body-kit panels part from the car along their own directions.
+  function kitPose(K, move, away, shift, lines) {
+    const out = K * move * 0.32
+    for (const piece of coupe.kit) {
+      const { dir } = piece.userData
+      piece.position.set(
+        dir.x * out + shift * 2.85 * K,
+        dir.y * out + 0.44 * away * K,
+        dir.z * out,
+      )
+      if (lines && out > 0.03) {
+        const center = (piece.userData.center ??= new T.Box3()
+          .setFromObject(piece)
+          .getCenter(new T.Vector3())
+          .sub(piece.position))
+        rails.line(
+          center.x,
+          center.y,
+          center.z,
+          center.x + piece.position.x,
+          center.y + piece.position.y,
+          center.z + piece.position.z,
+        )
+      }
+    }
+  }
+
   // Derive every transform from the current pose so interrupts cannot leave
   // an offset on the car when the race resumes.
   function pose(dt, frame, fast) {
@@ -410,6 +454,9 @@ export function createWorkshop(coupe, parts, lens, $, motion, cue) {
       Stance: S,
       Rims: R,
       Paint: P,
+      Body: K,
+      Tires: W,
+      Brakes: B,
     } = reveal
     previewTime = fast ? 1 : clamp(previewTime + dt * 2.1)
     const move = frame?.spread ?? spread * ease(previewTime),
@@ -431,6 +478,7 @@ export function createWorkshop(coupe, parts, lens, $, motion, cue) {
     wing.position.set(shift * 2.85 * A, 0.195 * height + 0.44 * away * A, 0)
     foil.position.y = 0.173 * height
     lip.position.set(shift * 2.85 * A, 0.288 * height + 0.44 * away * A, 0)
+    duck.position.copy(lip.position)
     if (lines && height > 0.1)
       for (const s of [-1, 1])
         rails.line(
@@ -438,15 +486,20 @@ export function createWorkshop(coupe, parts, lens, $, motion, cue) {
           0.996,
           2,
           s * 0.568,
-          active.Aero ? 1.265 + 0.368 * height : 0.998 + 0.288 * height,
+          looks(active).Aero === 1
+            ? 1.265 + 0.368 * height
+            : 0.998 + 0.288 * height,
           2,
         )
+    kitPose(K, move, away, shift, lines)
+    // Tires and brakes slide the wheel clear without the strut, leaving
+    // the disc and caliper at the axle.
     wheelPose(
       S,
       R,
       P,
       move,
-      S * (frame?.wheel ?? spread),
+      Math.max(S, W, B) * (frame?.wheel ?? spread),
       away,
       shift,
       lines,
@@ -501,6 +554,8 @@ export function createWorkshop(coupe, parts, lens, $, motion, cue) {
     wing.position.set(0, 0, 0)
     foil.position.y = 0
     lip.position.set(0, 0, 0)
+    duck.position.set(0, 0, 0)
+    for (const piece of coupe.kit) piece.position.set(0, 0, 0)
     front.brake.position.set(0, 0, 0)
     front.face.position.set(0, 0, 0)
     front.face.rotation.x = 0

@@ -187,7 +187,12 @@ test('old garage saves keep fitted parts, spend once and discard unpurchased pre
   $('choices').children[1].onclick()
   $('buy').onclick()
   assert.equal(JSON.parse(saved).credits, 800)
-  assert.deepEqual(JSON.parse(saved).build, { ...build, Rims: 1 })
+  // New categories join older saves at their factory part.
+  const fitted = { ...build, Rims: 1, Body: 0, Tires: 0, Brakes: 0 }
+  assert.deepEqual(JSON.parse(saved).build, fitted)
+  assert.deepEqual(JSON.parse(saved).cars.m4.build, fitted)
+  assert.deepEqual(JSON.parse(saved).garage, ['m4'])
+  assert.equal(JSON.parse(saved).car, 'm4')
   shop = open()
   assert.equal(current.Rims, 1)
   $('choices').children[2].onclick()

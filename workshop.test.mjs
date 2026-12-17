@@ -292,3 +292,56 @@ test('rapid category changes and car overview settle cleanly before going back',
   assert.ok(coupe.hood.joint.rotation.x > 1)
   close()
 })
+
+test('body kits part, wheels slide for tires and brakes, and both cars restore', (t) => {
+  const { open, close, step, choice, tab, click, coupe, tune } = setup(t)
+  tab('BODY')
+  choice(2)
+  step(1.2)
+  assert.ok(coupe.kit.length >= 4)
+  assert.ok(coupe.kit.some((piece) => piece.position.length() > 0.1))
+  for (const name of ['TIRES', 'BRAKES']) {
+    tab(name)
+    choice(1)
+    step(1.2)
+    const front = coupe.wheels.find((w) => w.rim.position.z > 1)
+    assert.ok(front, name)
+    // The disc stays at the axle while the wheel slides clear.
+    assert.ok(
+      front.brake.position.clone().add(front.rim.position).length() < 1e-5,
+    )
+  }
+  close()
+  for (const piece of coupe.kit) assert.equal(piece.position.length(), 0)
+  assert.equal(tune().car, 'm4')
+  open()
+  // The sedan reuses every exploded view.
+  click('carNext')
+  assert.equal(tune().car, 'm4')
+  for (const name of ['ENGINE', 'NITRO', 'BODY', 'AERO']) {
+    tab(name)
+    choice(1)
+    step(1.2)
+  }
+  assert.ok(coupe.kit.some((piece) => piece.position.length() > 0.1) === false)
+  click('demo')
+  step(4)
+  close()
+  assert.equal(tune().car, 'm4')
+})
+
+test('an ECU tune flashes without pulling hardware', () => {
+  const event = {
+    tab: 'Engine',
+    before: { Engine: 0, height: 0 },
+    after: { Engine: 3, looks: { Engine: 0 }, height: 0 },
+    name: 'Stage 1 tune',
+    oldName: 'Factory',
+  }
+  const frames = Array.from({ length: 200 }, (_, i) => fitFrame(event, i / 60))
+  assert.ok(frames.some((f) => f.stage === 'Flashing Stage 1 tune'))
+  assert.ok(!frames.some((f) => f.stage.startsWith('Removing')))
+  const swap = { ...event, before: { Engine: 1, height: 0 } }
+  const later = Array.from({ length: 200 }, (_, i) => fitFrame(swap, i / 60))
+  assert.ok(later.some((f) => f.stage === 'Removing Factory'))
+})
