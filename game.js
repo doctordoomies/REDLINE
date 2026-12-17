@@ -1,6 +1,6 @@
-import { createWorkshop } from './workshop.js'
+import { createWorkshop } from './workshop.js?v=10'
 import { powertrain } from './sound.js'
-import { makeCoupe } from './coupe.js?v=9'
+import { makeCoupe } from './coupe.js?v=10'
 import {
   loadAsphalt,
   roadWorld,
@@ -18,7 +18,7 @@ import {
   setGrid,
   trafficStep,
   horizon,
-} from './drive.js?v=8'
+} from './drive.js?v=9'
 import { Run, sectors } from './race.js?v=7'
 import * as T from './three.js'
 import { mergeGeometries } from './utils.js'
@@ -491,7 +491,7 @@ function step(dt) {
     !brake &&
     !run.blocked &&
     hit < 1.3
-  if (boost) nitro = Math.max(0, nitro - dt * [29, 20, 15][tune.Nitro])
+  if (boost) nitro = Math.max(0, nitro - dt * tune.burn)
   ;({ x, v, vx } = drive(
     dynamics,
     tune,
@@ -565,7 +565,7 @@ function step(dt) {
       if (a.nearest < 2.98 && a.nearest >= 1.92 && hit <= 0) {
         const prize = run.pass()
         garage.pay(prize)
-        nitro = Math.min(100, nitro + (tune.Nitro ? 35 : 28))
+        nitro = Math.min(100, nitro + tune.refill)
         cue(340 + run.combo * 80, 900 + run.combo * 100, 0.23, 0.08)
         flash('CLOSE PASS  +' + prize + ' CR')
       }
@@ -603,7 +603,7 @@ box(0xeaff50, 0, 6.65, 0, 19.6, 0.12, 0.4)
 box(0xffffff, 0, 0.022, 0, 19, 0.02, 0.55)
 const finish = bake()
 scene.add(finish)
-import { garageUI } from './garage.js?v=9'
+import { garageUI } from './garage.js?v=10'
 const studio = new T.Scene(),
   lens = new T.PerspectiveCamera(36, 1, 0.1, 100)
 studio.background = new T.Color(0x19142c)
@@ -942,7 +942,7 @@ function raceView(light) {
   if (!active) return
   if (gain && mode === 'run') {
     gain.gain.setTargetAtTime(muted ? 0 : 0.135, ac.currentTime, 0.04)
-    sound(dynamics, boost, tune.Engine)
+    sound(dynamics, boost, tune.induction)
   }
   const s = Math.min(4, Math.floor(d / 1000))
   $('sector').textContent = '0' + (s + 1) + ' / ' + sectors[s]

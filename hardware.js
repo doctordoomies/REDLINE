@@ -268,13 +268,14 @@ function bottles(f, root) {
       box(graphite, s * 0.686, 0.998, j * 0.08, 0.138, 0.015, 0.044)
   }
   flush(root)
-  return [blue, red, 0xa059ff].map((color, index) => {
+  // Two tanks from Overdrive up; Twin-stage is the gold pair.
+  return [blue, red, 0xa059ff, gold].map((color, index) => {
     const carrier = pivot(root, 0, 0.775, 0),
       tanks = []
-    for (let i = 0; i < (index === 2 ? 2 : 1); i++) {
-      const tank = pivot(carrier, 0, 0, index === 2 ? (i ? -0.126 : 0.126) : 0)
+    for (let i = 0; i < (index >= 2 ? 2 : 1); i++) {
+      const tank = pivot(carrier, 0, 0, index >= 2 ? (i ? -0.126 : 0.126) : 0)
       tank.rotation.y = pi / 2
-      tank.scale.setScalar([0.81, 1, 0.84][index])
+      tank.scale.setScalar([0.81, 1, 0.84, 0.84][index])
       add('bottle', color)
       for (const z of [-0.273, 0.257]) {
         add('clamp', carbon, 0, 0, z)
@@ -313,7 +314,7 @@ function bottles(f, root) {
 }
 function suspension(f, root) {
   const { add, cyl, box, pipe, ring, flush } = f
-  return [steel, red, 0x4edbff].map((color) => {
+  return [steel, red, 0x4edbff, gold].map((color) => {
     const damper = pivot(root)
     cyl(graphite, 0, -0.172, 0, 0.08, 0.232)
     cyl(gold, 0, -0.045, 0, 0.063, 0.186)

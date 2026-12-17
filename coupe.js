@@ -150,9 +150,16 @@ export function makeCoupe(part, rimPart) {
     graphite = swatch(0x404053, 0.29, 0.47),
     steel = swatch(0x797989, 0.55, 0.32),
     caliper = swatch(0xff2815, 0.42, 0.12),
+    calipers = swatch(0xff2815, 0.42, 0.12),
+    disc = swatch(0x797989, 0.55, 0.32),
+    carbon = swatch(0x1a1b29, 0.3, 0.3),
+    gloss = swatch(0x15151c, 0.2, 0.5),
+    gold = swatch(0xffc13b, 0.28, 0.5),
     paint = enamel(0xffb509),
     glass = enamel(0x101226, true)
   const basic = (c) => new T.MeshBasicMaterial({ color: c })
+  const stripe = basic(0xffffff)
+  stripe.visible = false
   const red = basic(0xff0b39),
     hot = basic(0xff8a69),
     rear = basic(0x4d0719),
@@ -238,30 +245,6 @@ export function makeCoupe(part, rimPart) {
     panel.inside.visible = false
     panel.skin.add(new T.Mesh(panels[name], paint), panel.inside)
   }
-  add(
-    glass,
-    loft(
-      [
-        [-1.19, 0.83, 0.89, 0.9],
-        [-1.12, 0.84, 0.87, 0.94],
-        [-0.46, 0.727, 0.91, 1.334],
-        [-0.29, 0.736, 0.918, 1.39],
-        [0.37, 0.75, 0.94, 1.417],
-        [0.69, 0.774, 0.946, 1.389],
-        [1.44, 0.83, 0.977, 1.068],
-        [1.66, 0.81, 0.98, 1.004],
-      ],
-      (z, w, b, h) => [
-        [w * 0.91, b],
-        [w, b + 0.012],
-        [w - 0.114 * (h - b), b + (h - b) * 0.8],
-        [w * 0.89, h - 0.023],
-        [w * 0.81, h],
-        [w * 0.48, h + 0.015],
-        [w * 0.07, h + 0.021],
-      ],
-    ),
-  )
   // Rear valance, deck, diffuser and number plate recess
   box(paint, 0, 0.566, 2.255, 1.78, 0.457, 0.141)
   box(black, 0, 0.28, 2.268, 1.71, 0.235, 0.19)
@@ -273,33 +256,9 @@ export function makeCoupe(part, rimPart) {
   for (let row = 0; row < 3; row++)
     for (let j = -3; j <= 3; j++)
       box(hot, j * 0.024, 0.273 + row * 0.016, 2.382, 0.014, 0.009, 0.006)
-  box(black, 0, 1.433, 0.145, 1.17, 0.024, 0.79, -0.02)
-  box(red, 0, 1.326, 0.927, 0.63, 0.018, 0.027)
   for (let i = -3; i <= 3; i++)
     add(black, part('fin'), i * 0.105, 0.171, 2.299, 0, i * 0.055)
   for (let s of [-1, 1]) {
-    tube(
-      paint,
-      [
-        [0.849 * s, 0.893, -1.13],
-        [0.698 * s, 1.344, -0.43],
-        [0.643 * s, 1.411, -0.235],
-        [0.665 * s, 1.414, 0.57],
-        [0.712 * s, 1.361, 0.8],
-        [0.86 * s, 1.012, 1.649],
-      ],
-      0.039,
-    )
-    tube(
-      paint,
-      [
-        [0.743 * s, 1.373, 0.735],
-        [0.777 * s, 1.24, 1.01],
-        [0.84 * s, 0.989, 1.41],
-      ],
-      0.068,
-    )
-    box(black, s * 0.777, 1.166, 0.17, 0.032, 0.455, 0.093, 0.11, 0, s * 0.14)
     box(black, s * 0.948, 0.149, 0, 0.132, 0.082, 2.1)
     box(black, s * 0.977, 0.673, -0.846, 0.037, 0.163, 0.076, 0.21)
     box(black, s * 0.981, 0.823, 0.71, 0.028, 0.033, 0.179)
@@ -323,26 +282,7 @@ export function makeCoupe(part, rimPart) {
       s * 0.31,
     )
     box(glass, s * 1.055, 1.052, -0.711, 0.169, 0.06, 0.01, 0, s * 0.31)
-    // Door shut lines and the side vent sit flush with the curved shell.
-    const edge = (points) =>
-      tube(
-        graphite,
-        points.map(([z, y, x]) => [s * x, y, z]),
-        0.004,
-      )
-    edge([
-      [-0.766, 0.866, 0.97],
-      [-0.777, 0.746, 0.972],
-      [-0.755, 0.482, 0.958],
-      [-0.729, 0.269, 0.956],
-      [-0.571, 0.23, 0.956],
-      [0.59, 0.23, 0.956],
-      [0.774, 0.267, 0.963],
-      [0.852, 0.46, 0.96],
-      [0.857, 0.686, 0.974],
-      [0.81, 0.82, 0.977],
-      [0.829, 0.92, 0.969],
-    ])
+    // The side vent sits flush with the curved shell.
     for (let j = 0; j < 3; j++)
       box(
         graphite,
@@ -520,6 +460,11 @@ export function makeCoupe(part, rimPart) {
   flush(hood.skin)
   add(black, part('lip'), 0, 0.998, 2.128)
   flush(lip)
+  const duck = new T.Group()
+  add(carbon, part('lip').scale(1.03, 2.6, 1.3), 0, 0.998, 2.128)
+  flush(duck)
+  duck.visible = false
+  deck.skin.add(duck)
   for (const s of [-1, 1]) add(black, part('stand'), s * 0.568, 0.985, 1.977)
   flush(wing)
   for (const s of [-1, 1]) {
@@ -539,7 +484,7 @@ export function makeCoupe(part, rimPart) {
         .rotateZ(angle)
         .rotateY(Math.PI / 2),
     )
-  wheelPart('caliper', caliper)
+  wheelPart('caliper', calipers)
   flush(axle)
   wheelPart('tire', rubber)
   // Two raised sidewall ribs and the stepped brake disc share existing batches.
@@ -554,10 +499,12 @@ export function makeCoupe(part, rimPart) {
       Math.PI / 2,
     )
   }
+  // A compound stripe between the ribs, hidden on street tires.
+  add(stripe, new T.TorusGeometry(0.2995, 0.0045, 4, 48), 0.139, 0, 0, 0, Math.PI / 2)
   flush(wheel)
   const brake = new T.Group()
   brake.name = 'brake'
-  wheelPart('rotor', steel)
+  wheelPart('rotor', disc)
   add(
     black,
     new T.CylinderGeometry(0.103, 0.103, 0.025, 28),
@@ -592,8 +539,18 @@ export function makeCoupe(part, rimPart) {
         ? swatch(0xdd8538, 0.29, 0.38)
         : style === 2
           ? swatch(0xfff9ed, 0.34, 0.16)
-          : graphite
-    const accent = style === 1 ? graphite : style === 2 ? caliper : silver
+          : style === 3
+            ? gloss
+            : style === 4
+              ? gold
+              : graphite
+    const accent =
+      style === 1 || style === 4
+        ? graphite
+        : style === 2 || style === 3
+          ? caliper
+          : silver
+    const forged = style === 1 || style === 4
     const insert = (key, mat, angle = 0) =>
       add(
         mat,
@@ -602,7 +559,7 @@ export function makeCoupe(part, rimPart) {
           .rotateY(Math.PI / 2),
       )
     wheelPart('barrel', main)
-    wheelPart('bead', style ? main : accent)
+    wheelPart('bead', style && style !== 3 ? main : accent)
     wheelPart('hub', main)
     for (let i = 0; i < 5; i++)
       wheelPart('lug', accent, i * Math.PI * 0.4 + 0.6)
@@ -610,7 +567,7 @@ export function makeCoupe(part, rimPart) {
       for (let i = 0; i < 10; i++) insert('turbine', main, i * Math.PI * 0.2)
       insert('rimband', main)
       insert('stripe', accent)
-    } else if (style === 1) {
+    } else if (forged) {
       for (let i = 0; i < 6; i++) {
         insert('bronze', main, (i * Math.PI) / 3)
         insert('inset', accent, (i * Math.PI) / 3)
@@ -643,41 +600,281 @@ export function makeCoupe(part, rimPart) {
       })
       car.add(mount)
     }
-  const c = document.createElement('canvas')
-  c.width = 1536
-  c.height = 512
-  const g = c.getContext('2d')
-  g.fillStyle = '#fdf5e0'
-  g.fillRect(559, 241, 418, 130)
-  g.fillStyle = '#12122b'
-  g.font = '900 83px Arial'
-  g.textAlign = 'center'
-  g.fillText('S7 • M4', 768, 336)
-  g.beginPath()
-  g.arc(768, 131, 48, 0, Math.PI * 2)
-  g.fill()
-  for (let i = 0; i < 4; i++) {
-    g.beginPath()
-    g.moveTo(768, 131)
-    g.arc(768, 131, 32, (i * Math.PI) / 2, ((i + 1) * Math.PI) / 2)
-    g.fillStyle = i % 2 ? '#2694fc' : 'white'
-    g.fill()
+  // Each model's greenhouse, pillars, door shut lines, roof and badge.
+  // The lower body, lamps, grille and every hinge are shared, so all of
+  // the garage's exploded views and installs work on every model.
+  const models = {
+    coupe: {
+      rows: [
+        [-1.19, 0.83, 0.89, 0.9],
+        [-1.12, 0.84, 0.87, 0.94],
+        [-0.46, 0.727, 0.91, 1.334],
+        [-0.29, 0.736, 0.918, 1.39],
+        [0.37, 0.75, 0.94, 1.417],
+        [0.69, 0.774, 0.946, 1.389],
+        [1.44, 0.83, 0.977, 1.068],
+        [1.66, 0.81, 0.98, 1.004],
+      ],
+      rail: [
+        [0.849, 0.893, -1.13],
+        [0.698, 1.344, -0.43],
+        [0.643, 1.411, -0.235],
+        [0.665, 1.414, 0.57],
+        [0.712, 1.361, 0.8],
+        [0.86, 1.012, 1.649],
+      ],
+      sail: [
+        [0.743, 1.373, 0.735],
+        [0.777, 1.24, 1.01],
+        [0.84, 0.989, 1.41],
+      ],
+      sailWidth: 0.068,
+      pillars: [[0.777, 1.166, 0.17]],
+      doors: [
+        [
+          [-0.766, 0.866, 0.97],
+          [-0.777, 0.746, 0.972],
+          [-0.755, 0.482, 0.958],
+          [-0.729, 0.269, 0.956],
+          [-0.571, 0.23, 0.956],
+          [0.59, 0.23, 0.956],
+          [0.774, 0.267, 0.963],
+          [0.852, 0.46, 0.96],
+          [0.857, 0.686, 0.974],
+          [0.81, 0.82, 0.977],
+          [0.829, 0.92, 0.969],
+        ],
+      ],
+      handles: [],
+      roof: [1.433, 0.145, 0.79, -0.02],
+      stop: [1.326, 0.927],
+    },
+    // A longer roof and a more upright rear window over a separate trunk,
+    // with a B-pillar between front and rear doors.
+    sedan: {
+      rows: [
+        [-1.19, 0.83, 0.89, 0.9],
+        [-1.12, 0.84, 0.87, 0.94],
+        [-0.52, 0.727, 0.91, 1.37],
+        [-0.33, 0.736, 0.918, 1.445],
+        [0.6, 0.752, 0.94, 1.47],
+        [0.98, 0.774, 0.946, 1.43],
+        [1.34, 0.822, 0.972, 1.14],
+        [1.5, 0.812, 0.978, 1.02],
+      ],
+      rail: [
+        [0.849, 0.893, -1.13],
+        [0.698, 1.38, -0.49],
+        [0.643, 1.466, -0.3],
+        [0.662, 1.47, 0.62],
+        [0.712, 1.418, 1],
+        [0.856, 1.02, 1.5],
+      ],
+      sail: [
+        [0.738, 1.415, 0.98],
+        [0.79, 1.24, 1.2],
+        [0.84, 1.0, 1.42],
+      ],
+      sailWidth: 0.062,
+      trim: true,
+      pillars: [[0.775, 1.175, 0.05]],
+      doors: [
+        [
+          [-0.766, 0.866, 0.97],
+          [-0.777, 0.746, 0.972],
+          [-0.755, 0.482, 0.958],
+          [-0.729, 0.269, 0.956],
+          [-0.571, 0.23, 0.956],
+          [-0.05, 0.23, 0.956],
+          [0.04, 0.25, 0.958],
+          [0.05, 0.48, 0.962],
+          [0.05, 0.7, 0.975],
+          [0.04, 0.85, 0.976],
+          [0.05, 0.92, 0.969],
+        ],
+        [
+          [0.1, 0.92, 0.969],
+          [0.11, 0.85, 0.976],
+          [0.11, 0.7, 0.975],
+          [0.11, 0.48, 0.962],
+          [0.12, 0.25, 0.958],
+          [0.2, 0.23, 0.956],
+          [0.59, 0.23, 0.956],
+          [0.774, 0.267, 0.963],
+          [0.852, 0.46, 0.96],
+          [0.857, 0.686, 0.974],
+          [0.81, 0.82, 0.977],
+          [0.829, 0.92, 0.969],
+        ],
+      ],
+      handles: [
+        [0.972, -0.3],
+        [0.978, 0.55],
+      ],
+      roof: [1.488, 0.32, 1.02, -0.01],
+      stop: [1.418, 1.04],
+    },
   }
-  g.fillStyle = '#181629'
-  g.font = 'italic 900 42px Arial'
-  g.fillText('M4', 1265, 219)
-  ;['#24bfff', '#212c84', '#fb2346'].forEach((v, i) => {
-    g.fillStyle = v
-    g.fillRect(1186 + i * 11, 188, 10, 31)
-  })
-  const texture = new T.CanvasTexture(c)
-  texture.colorSpace = T.SRGBColorSpace
-  let badge = new T.Mesh(
-    new T.PlaneGeometry(2, 0.667),
-    new T.MeshBasicMaterial({ map: texture, transparent: true }),
-  )
-  badge.position.set(0, 0.617, 2.362)
-  body.add(badge)
+  const cabins = new T.Group(),
+    builtCabins = new Map()
+  body.add(cabins)
+  function cabin(model, badgeText) {
+    const id = model + badgeText
+    if (builtCabins.has(id)) return builtCabins.get(id)
+    const m = models[model] ?? models.coupe,
+      group = new T.Group()
+    add(
+      glass,
+      loft(m.rows, (z, w, b, h) => [
+        [w * 0.91, b],
+        [w, b + 0.012],
+        [w - 0.114 * (h - b), b + (h - b) * 0.8],
+        [w * 0.89, h - 0.023],
+        [w * 0.81, h],
+        [w * 0.48, h + 0.015],
+        [w * 0.07, h + 0.021],
+      ]),
+    )
+    const [roofY, roofZ, roofLength, roofTilt] = m.roof
+    box(black, 0, roofY, roofZ, 1.17, 0.024, roofLength, roofTilt)
+    box(red, 0, m.stop[0], m.stop[1], 0.63, 0.018, 0.027)
+    for (const s of [-1, 1]) {
+      tube(
+        paint,
+        m.rail.map(([x, y, z]) => [x * s, y, z]),
+        0.039,
+      )
+      tube(
+        paint,
+        m.sail.map(([x, y, z]) => [x * s, y, z]),
+        m.sailWidth,
+      )
+      for (const [x, y, z] of m.pillars)
+        box(black, s * x, y, z, 0.032, 0.455, 0.093, 0.11, 0, s * 0.14)
+      // Door shut lines sit flush with the curved shell.
+      for (const door of m.doors)
+        tube(
+          graphite,
+          door.map(([z, y, x]) => [s * x, y, z]),
+          0.004,
+        )
+      // A bright window line along the base of the side glass.
+      if (m.trim)
+        tube(
+          silver,
+          m.rows.slice(1, -1).map(([z, w, b]) => [s * (w + 0.006), b + 0.008, z]),
+          0.008,
+        )
+      for (const [x, z] of m.handles)
+        box(graphite, s * x, 0.8, z, 0.022, 0.028, 0.15)
+    }
+    flush(group)
+    const c = document.createElement('canvas')
+    c.width = 1536
+    c.height = 512
+    const g = c.getContext('2d')
+    g.fillStyle = '#fdf5e0'
+    g.fillRect(559, 241, 418, 130)
+    g.fillStyle = '#12122b'
+    g.font = '900 83px Arial'
+    g.textAlign = 'center'
+    g.fillText('S7 • ' + badgeText, 768, 336)
+    g.beginPath()
+    g.arc(768, 131, 48, 0, Math.PI * 2)
+    g.fill()
+    for (let i = 0; i < 4; i++) {
+      g.beginPath()
+      g.moveTo(768, 131)
+      g.arc(768, 131, 32, (i * Math.PI) / 2, ((i + 1) * Math.PI) / 2)
+      g.fillStyle = i % 2 ? '#2694fc' : 'white'
+      g.fill()
+    }
+    g.fillStyle = '#181629'
+    g.font = 'italic 900 42px Arial'
+    g.fillText(badgeText, 1265, 219)
+    ;['#24bfff', '#212c84', '#fb2346'].forEach((v, i) => {
+      g.fillStyle = v
+      g.fillRect(1186 + i * 11, 188, 10, 31)
+    })
+    const texture = new T.CanvasTexture(c)
+    texture.colorSpace = T.SRGBColorSpace
+    const badge = new T.Mesh(
+      new T.PlaneGeometry(2, 0.667),
+      new T.MeshBasicMaterial({ map: texture, transparent: true }),
+    )
+    badge.position.set(0, 0.617, 2.362)
+    group.add(badge)
+    group.visible = false
+    cabins.add(group)
+    builtCabins.set(id, group)
+    return group
+  }
+
+  // Body kits: 1 street aero, 2 GT widebody, 3 competition, 4 CS carbon.
+  // Every piece records the direction it slides out in the exploded view.
+  const kits = new T.Group(),
+    hoodKits = new T.Group(),
+    builtKits = new Map([[0, []]])
+  body.add(kits)
+  hood.skin.add(hoodKits)
+  function kit(look) {
+    if (builtKits.has(look)) return builtKits.get(look)
+    const pieces = [],
+      wide = look === 2,
+      winglets = look === 2 || look === 4,
+      vents = look >= 3,
+      diffuser = look !== 3
+    const piece = (parent, dir, make) => {
+      const group = new T.Group()
+      group.userData.dir = new T.Vector3(...dir)
+      make()
+      flush(group)
+      group.visible = false
+      parent.add(group)
+      pieces.push(group)
+    }
+    piece(kits, [0, -0.25, -1], () => {
+      const width = wide ? 1.96 : 1.86
+      box(carbon, 0, 0.122, -2.34, width, 0.022, wide ? 0.36 : 0.28)
+      for (const s of [-1, 1]) {
+        box(carbon, s * (width / 2 - 0.01), 0.15, -2.33, 0.02, 0.07, 0.26)
+        if (winglets)
+          for (const y of [0.31, 0.39])
+            box(carbon, s * 0.9, y, -2.27, 0.2, 0.016, 0.1, 0, s * 0.2, s * 0.35)
+      }
+    })
+    for (const s of [-1, 1])
+      piece(kits, [s, -0.3, 0], () => {
+        const x = s * (wide ? 1.02 : 0.99)
+        box(carbon, x, 0.12, 0, 0.07, 0.05, wide ? 2 : 1.95)
+        box(carbon, x + s * 0.03, 0.14, 0.95, 0.12, 0.012, 0.08)
+        if (wide)
+          for (const z of [-1.48, 1.48]) {
+            const arc = []
+            for (let i = 0; i <= 8; i++) {
+              const t = Math.PI * (0.12 + (0.76 * i) / 8)
+              arc.push([s * 1.03, 0.36 + 0.47 * Math.sin(t), z + 0.47 * Math.cos(t)])
+            }
+            tube(paint, arc, 0.05)
+          }
+      })
+    if (diffuser)
+      piece(kits, [0, -0.25, 1], () => {
+        box(carbon, 0, 0.12, 2.44, wide ? 1.6 : 1.4, 0.02, 0.3)
+        for (const x of [-0.3, -0.1, 0.1, 0.3])
+          box(carbon, x, 0.17, 2.45, 0.018, 0.12, 0.28)
+      })
+    if (vents)
+      piece(hoodKits, [0, 1, 0], () => {
+        for (const s of [-1, 1]) {
+          box(black, s * 0.32, 0.912, -1.55, 0.26, 0.01, 0.34)
+          for (let j = 0; j < 5; j++)
+            box(look === 4 ? carbon : graphite, s * 0.32, 0.92, -1.68 + j * 0.065, 0.24, 0.008, 0.02)
+        }
+      })
+    builtKits.set(look, pieces)
+    return pieces
+  }
   const shade = document.createElement('canvas')
   shade.width = shade.height = 128
   const sc = shade.getContext('2d'),
@@ -709,6 +906,8 @@ export function makeCoupe(part, rimPart) {
   shadow.rotation.x = -Math.PI / 2
   shadow.position.y = 0.017
   car.add(shadow)
+  const shown = { cabin: cabin('coupe', 'M4'), kit: 0 }
+  shown.cabin.visible = true
   return {
     car,
     body,
@@ -719,12 +918,41 @@ export function makeCoupe(part, rimPart) {
     foil,
     wheels,
     paint: paint.uniforms,
+    duck,
+    // The pieces of the fitted body kit, for the exploded view.
+    get kit() {
+      return kit(shown.kit)
+    },
     apply(build) {
+      // Visual variants come from each part's look; older callers pass
+      // slot indices, which are the same thing for the original parts.
+      const look = build.looks ?? build
       paint.uniforms.base.value.setHex(build.paint)
-      wing.visible = !!build.Aero
-      lip.visible = !build.Aero
+      const aero = look.Aero ?? 0
+      wing.visible = aero === 1
+      lip.visible = aero === 0
+      duck.visible = aero === 2
       body.position.y = build.height
-      const style = build.Rims ?? 0
+      const model = build.model ?? 'coupe',
+        badge = build.badge ?? 'M4'
+      if (shown.cabin !== cabin(model, badge)) {
+        shown.cabin.visible = false
+        shown.cabin = cabin(model, badge)
+        shown.cabin.visible = true
+      }
+      const fittedKit = look.Body ?? 0
+      if (shown.kit !== fittedKit) {
+        for (const piece of kit(shown.kit)) piece.visible = false
+        for (const piece of kit(fittedKit)) piece.visible = true
+        shown.kit = fittedKit
+      }
+      const tire = look.Tires ?? 0
+      stripe.visible = tire > 0
+      stripe.color.setHex([0xffffff, 0xff3b30, 0xffd21a, 0xf4f4ff][tire])
+      const brakes = look.Brakes ?? 0
+      calipers.color.setHex([0xff2815, 0xffd21a, 0xffb21e, 0x1f6bff][brakes])
+      disc.color.setHex(brakes === 2 ? 0x4a4440 : 0x797989)
+      const style = look.Rims ?? 0
       if (fitted !== style) {
         const design = face(style)
         for (const wheel of wheels) {

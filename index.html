@@ -303,13 +303,18 @@
   <button data-key="a">◀︎</button><button data-key="d">▶︎</button
   ><button data-key="s">BRAKE</button><button data-key=" ">NITRO</button>
 </div>
-<link rel="stylesheet" href="garage.css?v=9" />
+<link rel="stylesheet" href="garage.css?v=10" />
 <link rel="stylesheet" href="express.css" />
 <section id="garage" aria-label="Garage" hidden>
   <header id="rail">
     <button id="back">‹　BACK</button>
     <div id="wordmark"><i></i> GARAGE</div>
-    <div id="model">BMW M4</div>
+    <div id="model">
+      <button id="carPrev" aria-label="Previous car">‹</button>
+      <span id="carName">M4 COUPE</span>
+      <b id="carClass" class="grade"></b>
+      <button id="carNext" aria-label="Next car">›</button>
+    </div>
     <div id="wallet"></div>
   </header>
   <div id="bench">
@@ -354,4 +359,4 @@
   </div>
   <div id="statusText" role="status"></div>
 </section>
-<script type="module" src="game.js?v=9"></script>
+<script type="module" src="game.js?v=10"></script>
