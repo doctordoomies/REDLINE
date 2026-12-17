@@ -2,7 +2,7 @@ import * as T from './three.js'
 import { mergeGeometries } from './utils.js'
 
 // A swept body with independent wheel openings and continuous normals.
-function loft(rows, profile) {
+function loft(rows, profile, panels) {
   const vertices = [],
     faces = []
   let count
@@ -16,7 +16,18 @@ function loft(rows, profile) {
       if (r) {
         const a = start + i,
           b = start + ((i + 1) % count)
-        faces.push(a - count, b, b - count, a - count, a, b)
+        const strip = [a - count, b, b - count, a - count, a, b]
+        faces.push(...strip)
+        if (panels) {
+          const top = i >= 8 && i < 13
+          const key =
+            top && row[0] <= -1.2
+              ? 'hood'
+              : top && row[0] > 1.72
+                ? 'deck'
+                : 'fixed'
+          panels[key].push(...strip)
+        }
       }
     })
   })
@@ -24,6 +35,14 @@ function loft(rows, profile) {
   g.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
   g.setIndex(faces)
   g.computeVertexNormals()
+  // Split after smoothing, so both sides keep matching reflections at the seams.
+  if (panels) {
+    for (const name of ['hood', 'deck']) {
+      g.setIndex(panels[name])
+      panels[name] = g.toNonIndexed()
+    }
+    g.setIndex(panels.fixed)
+  }
   // Separate end caps keep the crease along the trunk edge.
   const ends = []
   for (const r of [0, rows.length - 1]) {
@@ -47,6 +66,8 @@ function enamel(color, glass = false) {
   return new T.ShaderMaterial({
     uniforms: {
       base: { value: new T.Color(color) },
+      prior: { value: new T.Color(color) },
+      sweep: { value: 4 },
       glass: { value: glass ? 1 : 0 },
       travel: { value: 0 },
       night: { value: 0 },
@@ -54,14 +75,17 @@ function enamel(color, glass = false) {
     },
     vertexShader: `
  varying vec3 P,N;
+ varying float station;
  void main(){
   vec4 world=modelMatrix*vec4(position,1.);
-  P=world.xyz; N=normalize(mat3(modelMatrix)*normal);
+  station=position.z; P=world.xyz; N=normalize(mat3(modelMatrix)*normal);
   gl_Position=projectionMatrix*viewMatrix*world;
  }`,
     fragmentShader: `
  varying vec3 P,N;
- uniform vec3 base;
+ varying float station;
+ uniform vec3 base,prior;
+ uniform float sweep;
  uniform float glass,travel,night,daylight;
  void main(){
    vec3 n=normalize(N),v=normalize(cameraPosition-P);
@@ -78,7 +102,8 @@ function enamel(color, glass = false) {
    float key=clamp(.65*n.y+.44*n.x-.19*n.z,0.,1.);
    float shine=pow(max(0.,dot(R,normalize(vec3(-.6,.63,-.35)))),24.);
    float light=smoothstep(.87,1.,cos(travel*.4+P.z*.5+R.x*7.+R.z*4.));
-   vec3 paint=base*(.53+key*.78+.36*n.y+.20*n.z)*(.96-.4*night);
+   vec3 layer=mix(prior,base,smoothstep(-.15,.15,sweep-station));
+   vec3 paint=layer*(.53+key*.78+.36*n.y+.20*n.z)*(.96-.4*night);
    vec3 result=mix(paint,vec3(.007,.006,.027),glass)+env*(.065+f*.62+.19*glass);
    result+=vec3(.58,.84,1.)*(strip*(.34+.15*glass)+.38*shine+.11*light*belt);
    vec3 glint=mix(vec3(.94,.4,.16),vec3(.66,.9,1.),daylight);
@@ -89,6 +114,8 @@ function enamel(color, glass = false) {
    result+=glint*lamp*(.03+.23*night)*max(n.y+.18,0.);
    result+=vec3(.23,.025,.045)*night*pow(abs(n.x),4.);
    result*=.52+.48*smoothstep(.13,.69,P.y);
+   float seam=abs(sweep-station);
+   result+=vec3(.27,.84,1.)*(1.-glass)*(1.-smoothstep(.0,.15,seam))*(.3+.8*(1.-smoothstep(0.,.04,seam)));
    gl_FragColor=vec4(result,1.);
    #include <colorspace_fragment>
  }`,
@@ -100,7 +127,22 @@ export function makeCoupe(part, rimPart) {
     wing = new T.Group(),
     wheels = []
   car.add(body)
-  body.add(wing)
+  function hinge(y, z) {
+    const joint = new T.Group(),
+      skin = new T.Group()
+    joint.position.set(0, y, z)
+    skin.position.set(0, -y, -z)
+    joint.add(skin)
+    body.add(joint)
+    return { joint, skin }
+  }
+  const hood = hinge(0.908, -1.2),
+    deck = hinge(1.006, 1.72),
+    lip = new T.Group(),
+    foil = new T.Group()
+  const panels = { hood: [], deck: [], fixed: [] }
+  wing.add(foil)
+  deck.skin.add(wing, lip)
   let batch = new Map()
   const black = swatch(0x141424, 0.34),
     rubber = swatch(0x0a0910, 0.95, 0),
@@ -160,24 +202,42 @@ export function makeCoupe(part, rimPart) {
   }
   add(
     paint,
-    loft(sections, (z, w, h) => {
-      const b = arch(z),
-        a = h - b
-      return [
-        [w * 0.88, b],
-        [w * 0.975, b],
-        [w * 0.995, b + 0.056 * a],
-        [w * 0.98, b + 0.28 * a],
-        [w, b + 0.68 * a],
-        [w, b + 0.82 * a],
-        [w * 0.985, h - 0.065 * a],
-        [w * 0.95, h],
-        [w * 0.84, h + 0.012],
-        [w * 0.63, h - 0.012],
-        [w * 0.06, h + 0.004],
-      ]
-    }),
+    loft(
+      sections,
+      (z, w, h) => {
+        const b = arch(z),
+          a = h - b
+        return [
+          [w * 0.88, b],
+          [w * 0.975, b],
+          [w * 0.995, b + 0.056 * a],
+          [w * 0.98, b + 0.28 * a],
+          [w, b + 0.68 * a],
+          [w, b + 0.82 * a],
+          [w * 0.985, h - 0.065 * a],
+          [w * 0.95, h],
+          [w * 0.84, h + 0.012],
+          [w * 0.63, h - 0.012],
+          [w * 0.06, h + 0.004],
+        ]
+      },
+      panels,
+    ),
   )
+  const lining = new T.MeshStandardMaterial({
+    color: 0x1b1c32,
+    roughness: 0.86,
+    side: T.BackSide,
+  })
+  for (const [name, panel] of [
+    ['hood', hood],
+    ['deck', deck],
+  ]) {
+    panel.inside = new T.Mesh(panels[name], lining)
+    panel.inside.position.y = -0.023
+    panel.inside.visible = false
+    panel.skin.add(new T.Mesh(panels[name], paint), panel.inside)
+  }
   add(
     glass,
     loft(
@@ -206,7 +266,6 @@ export function makeCoupe(part, rimPart) {
   box(paint, 0, 0.566, 2.255, 1.78, 0.457, 0.141)
   box(black, 0, 0.28, 2.268, 1.71, 0.235, 0.19)
   box(black, 0, 0.55, 2.329, 0.626, 0.203, 0.02)
-  add(black, part('lip'), 0, 0.998, 2.128)
   add(graphite, part('tray'))
   box(black, 0, 0.173, 2.172, 1.76, 0.082, 0.34)
   box(graphite, 0, 0.422, 2.328, 1.35, 0.017, 0.022)
@@ -295,16 +354,7 @@ export function makeCoupe(part, rimPart) {
         0.133,
         0.074,
       )
-    tube(
-      paint,
-      [
-        [0.342 * s, 0.777, -2.263],
-        [0.389 * s, 0.871, -1.943],
-        [0.456 * s, 0.915, -1.54],
-        [0.528 * s, 0.906, -1.231],
-      ],
-      0.013,
-    )
+
     // Sculpted tail light housings and twin hooked LEDs
     box(
       black,
@@ -451,16 +501,33 @@ export function makeCoupe(part, rimPart) {
   // Recessed liners stop light and the opposite brake assembly showing
   // through the axle opening, even at full lift and lock.
   for (const z of [-1.48, 1.48]) {
-    box(black, 0, 0.483, z, 1.276, 0.655, 0.94)
+    for (const side of [-1, 1])
+      box(black, 0.589 * side, 0.483, z, 0.098, 0.655, 0.94)
   }
   flush(body)
   for (const s of [-1, 1]) {
-    add(black, part('stand'), s * 0.568, 0.985, 1.977)
+    tube(
+      paint,
+      [
+        [0.342 * s, 0.777, -2.263],
+        [0.389 * s, 0.871, -1.943],
+        [0.456 * s, 0.915, -1.54],
+        [0.528 * s, 0.906, -1.231],
+      ],
+      0.013,
+    )
+  }
+  flush(hood.skin)
+  add(black, part('lip'), 0, 0.998, 2.128)
+  flush(lip)
+  for (const s of [-1, 1]) add(black, part('stand'), s * 0.568, 0.985, 1.977)
+  flush(wing)
+  for (const s of [-1, 1]) {
     add(black, part('endplate'), s * 1.017, 1.269, 1.975)
     box(paint, s * 1.03, 1.342, 1.961, 0.008, 0.017, 0.332, -0.125)
   }
   add(black, part('wing'), 0, 1.268, 1.975)
-  flush(wing)
+  flush(foil)
 
   // The discs spin with the wheel. Calipers steer with it but stay upright.
   const wheel = new T.Group(),
@@ -475,7 +542,6 @@ export function makeCoupe(part, rimPart) {
   wheelPart('caliper', caliper)
   flush(axle)
   wheelPart('tire', rubber)
-  wheelPart('rotor', steel)
   // Two raised sidewall ribs and the stepped brake disc share existing batches.
   for (const radius of [0.286, 0.313]) {
     add(
@@ -488,6 +554,10 @@ export function makeCoupe(part, rimPart) {
       Math.PI / 2,
     )
   }
+  flush(wheel)
+  const brake = new T.Group()
+  brake.name = 'brake'
+  wheelPart('rotor', steel)
   add(
     black,
     new T.CylinderGeometry(0.103, 0.103, 0.025, 28),
@@ -509,7 +579,8 @@ export function makeCoupe(part, rimPart) {
     0,
     Math.PI / 2,
   )
-  flush(wheel)
+  flush(brake)
+  wheel.add(brake)
   // Build only designs the player has seen. The four mounts share both
   // material batches, and swapping faces never touches the tire or brake.
   const faces = new Map()
@@ -563,7 +634,13 @@ export function makeCoupe(part, rimPart) {
       mount.add(rim)
       mount.position.set(0.874 * s, 0.36, z)
       mount.scale.x = s
-      wheels.push({ mount, rim })
+      wheels.push({
+        mount,
+        rim,
+        brake: rim.getObjectByName('brake'),
+        side: s,
+        z,
+      })
       car.add(mount)
     }
   const c = document.createElement('canvas')
@@ -636,9 +713,16 @@ export function makeCoupe(part, rimPart) {
     car,
     body,
     wing,
+    hood,
+    deck,
+    lip,
+    foil,
+    wheels,
+    paint: paint.uniforms,
     apply(build) {
       paint.uniforms.base.value.setHex(build.paint)
       wing.visible = !!build.Aero
+      lip.visible = !build.Aero
       body.position.y = build.height
       const style = build.Rims ?? 0
       if (fitted !== style) {

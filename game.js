@@ -1,5 +1,6 @@
+import { createWorkshop } from './workshop.js'
 import { powertrain } from './sound.js'
-import { makeCoupe } from './coupe.js?v=8'
+import { makeCoupe } from './coupe.js?v=9'
 import {
   loadAsphalt,
   roadWorld,
@@ -26,11 +27,12 @@ async function loadModel(name, up) {
   if (!response.ok) throw new Error('Could not load ' + name)
   return readParts(await response.arrayBuffer(), up)
 }
-const [part, trafficPart, rimPart, asphalt] = await Promise.all([
+const [part, trafficPart, rimPart, asphalt, workshopPart] = await Promise.all([
   loadModel('./redline.glb', 'Z'),
   loadModel('./traffic.glb', 'Y'),
   loadModel('./rims.glb', 'Z'),
   loadAsphalt(),
+  loadModel('./workshop.glb', 'Z'),
 ])
 const $ = (id) => document.getElementById(id),
   scene = new T.Scene(),
@@ -601,7 +603,7 @@ box(0xeaff50, 0, 6.65, 0, 19.6, 0.12, 0.4)
 box(0xffffff, 0, 0.022, 0, 19, 0.02, 0.55)
 const finish = bake()
 scene.add(finish)
-import { garageUI } from './garage.js?v=8'
+import { garageUI } from './garage.js?v=9'
 const studio = new T.Scene(),
   lens = new T.PerspectiveCamera(36, 1, 0.1, 100)
 studio.background = new T.Color(0x19142c)
@@ -640,24 +642,29 @@ for (let r of [3.02, 3.61]) {
   ring.rotation.x = -Math.PI / 2
   studio.add(ring)
 }
-let tune,
-  angle = -0.81,
-  drag = null,
-  returnMode,
-  showTime = 0,
-  focusWheel = false,
-  zoom = 0
-const garage = garageUI($, (build, tab) => {
-  focusWheel = tab === 'Rims'
-  if (focusWheel) {
-    const target = -1.32
-    angle =
-      target + Math.atan2(Math.sin(angle - target), Math.cos(angle - target))
-    idleRendered = false
-  }
-  tune = build
-  coupe.apply(build)
-})
+let tune, returnMode
+const workshop = createWorkshop(
+  coupe,
+  workshopPart,
+  lens,
+  $,
+  minimalMotion,
+  cue,
+)
+const garage = garageUI(
+  $,
+  (build, tab) => {
+    if (tab) workshop.select(build, tab)
+    else {
+      tune = build
+      coupe.apply(build)
+    }
+  },
+  (event, finish) => {
+    audio()
+    workshop.install(event, finish)
+  },
+)
 $('raceGarage').onclick = () => {
   if (mode === 'run') {
     pause()
@@ -679,64 +686,28 @@ $('shop').onclick = () => {
   player.position.set(0, 0, 0)
   for (const light of lights) light.material.opacity = 0.46
   player.visible = true
-  player.rotation.set(0, angle, 0)
+  player.rotation.set(0, 0, 0)
   exhaust(0)
-  zoom = 0
+  workshop.open()
   garage.open()
-  showTime = performance.now()
 }
 $('back').onclick = () => {
+  workshop.close()
   garage.close()
   scene.add(player)
-  drag = null
   $('garage').hidden = true
   document.querySelector('nav').hidden = false
   screen(returnMode)
 }
 renderer.domElement.onpointerdown = (e) => {
-  if (mode === 'garage') {
-    focusWheel = false
-    drag = e.clientX
-    renderer.domElement.setPointerCapture(e.pointerId)
-  }
+  if (mode === 'garage') workshop.grab(e)
 }
-renderer.domElement.onpointermove = (e) => {
-  if (drag !== null) {
-    angle += (e.clientX - drag) * 0.012
-    drag = e.clientX
-    showTime = performance.now() + 3500
-  }
-}
-renderer.domElement.onlostpointercapture = () => (drag = null)
-function showroom(now, dt) {
-  let w = innerWidth,
-    h = innerHeight,
-    tall = w <= 700 && h >= w
-  const follow = minimalMotion.matches ? 1 : 1 - Math.exp(-10 * dt)
-  zoom += (Number(focusWheel) - zoom) * follow
-  if (focusWheel) angle += (-1.32 - angle) * follow
-  else if (drag === null && now > showTime && !minimalMotion.matches)
-    angle -= dt * 0.19
-  player.rotation.y = angle
-  let offset = tall ? 0 : Math.min(0.4 * w, 430) / 2 + 0.03 * w
-  lens.setViewOffset(w, h, -offset, tall ? h * 0.243 : 0, w, h)
-  let range = Math.max(6.8, (9.8 * h) / (w - 2 * offset), tall ? 12 : 0)
-  // Center the right front wheel in the same viewport as the full car.
-  // Keep the body above the parts panel when the display is portrait.
-  const targetX = (0.99 * Math.cos(angle) - 1.48 * Math.sin(angle)) * zoom
-  const targetZ = (-0.99 * Math.sin(angle) - 1.48 * Math.cos(angle)) * zoom
-  const targetY = 0.68 - 0.25 * zoom
-  range +=
-    ((tall ? 5.15 : Math.max(2.7, (2.85 * h) / (w - 2 * offset))) - range) *
-    zoom
+renderer.domElement.onpointermove = workshop.move
+renderer.domElement.onlostpointercapture = workshop.release
+function showroom(dt) {
+  const range = workshop.update(dt, innerWidth, innerHeight)
   studio.fog.near = range + 3
   studio.fog.far = range + 16
-  lens.position.set(
-    targetX,
-    targetY + range * (0.253 - 0.15 * zoom),
-    targetZ + range,
-  )
-  lens.lookAt(targetX, targetY, targetZ)
   renderer.render(studio, lens)
 }
 
@@ -1048,7 +1019,7 @@ function frame(now) {
   idleRendered = mode === 'intro' || mode === 'pause' || mode === 'done'
 
   if (mode === 'garage') {
-    showroom(now, frameDt)
+    showroom(Math.min(dt, 0.22))
     requestAnimationFrame(frame)
     return
   }

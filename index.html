@@ -303,27 +303,55 @@
   <button data-key="a">◀︎</button><button data-key="d">▶︎</button
   ><button data-key="s">BRAKE</button><button data-key=" ">NITRO</button>
 </div>
-<link rel="stylesheet" href="garage.css?v=8" />
+<link rel="stylesheet" href="garage.css?v=9" />
 <link rel="stylesheet" href="express.css" />
-<section id="garage" hidden>
-  <header>
-    <button id="back">‹ BACK</button>
-    <div>REDLINE / GARAGE</div>
+<section id="garage" aria-label="Garage" hidden>
+  <header id="rail">
+    <button id="back">‹　BACK</button>
+    <div id="wordmark"><i></i> GARAGE</div>
+    <div id="model">BMW M4</div>
     <div id="wallet"></div>
   </header>
-  <div id="rotate">
-    BMW M4 <small>DRAG TO ROTATE</small>
-    <div id="rates">
-      150 CR per 250 m · 100–500 CR per close pass<br />125 CR per ring · 2,000
-      CR finish bonus
+  <div id="bench">
+    <div id="controls">
+      <svg viewBox="0 0 32 24" aria-hidden="true">
+        <path d="M11 6C0 7-3 18 16 18s16-11 5-12M12 13l5 5-5 5" />
+      </svg>
+      DRAG TO ROTATE
+      <button id="overview">VIEW CAR</button>
+    </div>
+    <div id="operation" hidden>
+      <span id="phase" role="status"></span><span id="stepLabel"></span>
+      <div id="track"><div id="meter"></div></div>
     </div>
   </div>
+  <div id="burst" aria-hidden="true"><i></i></div>
   <div id="parts">
-    <small id="stats"></small>
-    <div id="tabs"></div>
-    <div id="choices"></div>
-    <div id="spec"></div>
-    <button id="buy"></button>
+    <div id="tabs" role="group" aria-label="Categories"></div>
+    <div id="detail">
+      <div id="carPart">
+        <span id="partType"></span><span id="condition"></span>
+      </div>
+      <div id="partName"></div>
+      <div id="choices" role="group" aria-label="Parts"></div>
+      <div id="spec"></div>
+      <div id="stats"></div>
+    </div>
+    <div id="actions">
+      <button id="demo">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 3v18l15-9z" />
+        </svg>
+        TEST FIT
+      </button>
+      <button id="buy"></button>
+    </div>
+    <button id="skip" hidden>SKIP ANIMATION</button>
+    <div id="rates">
+      Earn 150 CR per 250 m, 100–500 per close pass, 125 per ring and 2,000 at
+      the finish.
+    </div>
   </div>
+  <div id="statusText" role="status"></div>
 </section>
-<script type="module" src="game.js?v=8"></script>
+<script type="module" src="game.js?v=9"></script>

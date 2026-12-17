@@ -15,7 +15,16 @@ From the repository root, run `python3 -m http.server 8000` and open http://loca
 - Press P or Escape to pause. Open Garage to preview and equip parts.
 - On touchscreens, use the on-screen buttons.
 
-Open **Garage → Rims** to inspect the M4's front wheel. Preview Forged bronze (1,200 CR) or Polar turbine (1,600 CR). Drag the car to return to the full view. Both designs keep the factory handling. Once purchased, a set can be refitted free.
+## Inside the garage
+
+Open **Garage → Engine → Twin turbo** and choose **Test fit** to watch both turbos drop into the bay. Test fits work at zero credits and leave the saved build alone. **Buy & equip** commits the upgrade immediately. You can skip the animation or leave mid-install. Parts you already own are free to refit.
+
+- **Engine** opens the hood. Switching between Twin turbo and Supercharger pulls the installed kit first. Choose Factory to remove it.
+- **Stance** pulls the front wheel away to show the spring and damper. **Rims** separates the wheel face from the brake. The rim designs are cosmetic.
+- **Nitro** opens the trunk to reveal the tank rack. **Aero** separates the lip or GT wing from its mounts.
+- **Paint** sweeps the selected finish across the body.
+
+Drag to rotate. Choose **View car** for the whole M4, then **Inspect part** to zoom back in. Select the category again to see its exploded view. **Back** or Escape restores your equipped build. Opening the garage during a race pauses the clock until you resume.
 
 Progress and personal bests are saved in browser storage for each site separately.
 
@@ -49,10 +58,11 @@ See [Vehicle and road assets](tools/ASSETS.md) for the traffic bodies, levels of
 
 The M4 and bridge use 24 original parts in `redline.glb`. The car body, glazing and track are built in Three.js. The Sculta source in `tools/redline.sculta` defines the wheel assembly, exhausts, aero, grille, ducts, mirrors and bridge castings. Each part is modeled once and reused by the game.
 
-The exported model is included. To edit it, change the source, then run these commands from the repository root.
+The workshop uses 12 inserts from `tools/workshop.sculta`. The game assembles them on the first garage visit and detaches them from the race scene on exit. The exported models are included. To edit it, change the source, then run these commands from the repository root.
 
 ```sh
 npx --yes --package=sculta-3d@0.4.7 sculta eval --strict --scene --out redline.glb tools/redline.sculta
+npx --yes --package=sculta-3d@0.4.7 sculta eval --strict --scene --out workshop.glb tools/workshop.sculta
 node --test *.test.mjs
 ```
 
