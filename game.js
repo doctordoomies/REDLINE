@@ -1,12 +1,14 @@
-import { createWorkshop } from './workshop.js?v=10'
+import { Rewards, contracts } from './rewards.js?v=11'
+import { cr } from './economy.js?v=11'
+import { createWorkshop } from './workshop.js?v=11'
 import { powertrain } from './sound.js'
-import { makeCoupe } from './coupe.js?v=10'
+import { makeCoupe } from './coupe.js?v=11'
 import {
   loadAsphalt,
   roadWorld,
   curveMaterial,
   tunnelLevel,
-} from './highway.js?v=8'
+} from './highway.js?v=11'
 import { makeSky } from './sky.js'
 import { readParts } from './models.js?v=8'
 import { makeFleet } from './traffic.js?v=8'
@@ -18,8 +20,8 @@ import {
   setGrid,
   trafficStep,
   horizon,
-} from './drive.js?v=9'
-import { Run, sectors } from './race.js?v=7'
+} from './drive.js?v=11'
+import { Run, sectors } from './race.js?v=11'
 import * as T from './three.js'
 import { mergeGeometries } from './utils.js'
 async function loadModel(name, up) {
@@ -245,7 +247,10 @@ function exhaust(now) {
   for (const m of jets) m.visible = fire.visible
   if (!fire.visible) return
   const t = (flameTime.value = now * 0.001)
-  fire.scale.z = 1 + 0.035 * Math.sin(t * 33)
+  const second = dynamics.stage === 2
+  fire.scale.z = (second ? 1.32 : 1) + 0.035 * Math.sin(t * 33)
+  sparks.material.color.setHex(second ? 0x70eaff : 0xffac46)
+  for (const m of jets) m.scale.setScalar(second ? 0.95 : 0.66)
   fire.position.z = 2.45 * (1 - fire.scale.z)
   for (let i = 0; i < 96; i++) {
     let q = (i * 0.618 + t * (1.7 + 0.6 * Math.sin(i * 31))) % 1
@@ -288,6 +293,7 @@ function format(n) {
   )
 }
 let run,
+  rewards,
   trafficSeed,
   accumulated = 0
 function trafficRandom() {
@@ -296,6 +302,8 @@ function trafficRandom() {
 }
 function setup() {
   run = new Run()
+  rewards = new Rewards()
+  $('goalsHud').textContent = 'GOALS   0 / ' + contracts.length
   nextRing = 400
   ringLane = null
   trafficSeed = 981
@@ -320,12 +328,79 @@ function touchLayout() {
 let mobile = touchLayout()
 addEventListener('resize', () => {
   mobile = touchLayout()
+  if (mode !== 'done') $('help').textContent = controls()
   $('touch').hidden = mode !== 'run' || !mobile
 })
-$('help').textContent = mobile
-  ? '5 KM   •   AUTO GAS   •   CLOSE PASSES REFILL NITRO'
-  : '5 KM　 /　 A D  STEER　 ·　 S  BRAKE　 ·　 SPACE  NITRO　 ·　 P  PAUSE'
-const controls = $('help').textContent
+const controls = () =>
+  mobile
+    ? '5 KM   •   AUTO GAS   •   CLOSE PASSES REFILL NITRO'
+    : '5 KM　 /　 A D  STEER　 ·　 S  BRAKE　 ·　 SPACE  NITRO　 ·　 P  PAUSE'
+$('help').textContent = controls()
+function showGoals() {
+  if (mode === 'run' || mode === 'garage') return
+  const r = rewards
+  $('payoutTitle').textContent = mode === 'done' ? 'RACE PAYOUT' : 'RACE GOALS'
+  $('challenges').innerHTML = contracts
+    .map(({ label, description, bonus, target, unit }, i) => {
+      const n = Math.min(target, r.progress[i])
+      const paid = n === target
+      return (
+        '<div class="challenge' +
+        (paid ? ' paid' : '') +
+        '"><div><strong>' +
+        label +
+        '</strong><b>' +
+        (paid ? 'PAID  ' : '+') +
+        cr(bonus) +
+        '</b></div><div><span>' +
+        description +
+        '</span><em>' +
+        n +
+        ' / ' +
+        target +
+        unit +
+        '</em></div><i style="--pct:' +
+        (n / target) * 100 +
+        '%"></i></div>'
+      )
+    })
+    .join('')
+  $('payoutDetail').innerHTML = [
+    ['Distance', '150 every 250 m', r.distance],
+    ['Close passes', '100–500 per pass', r.passes],
+    ['Nitro rings', '125 each', r.rings],
+    ['Finish', '2,000 at 5 km', r.finish],
+    ['Goals', 'Once per race', r.bonus],
+  ]
+    .map(
+      ([label, rate, value]) =>
+        '<div><span>' +
+        label +
+        '</span><small>' +
+        rate +
+        '</small><b>' +
+        cr(value) +
+        '</b></div>',
+    )
+    .join('')
+  $('payoutTotal').innerHTML =
+    '<span>RACE EARNINGS</span><b>+' + cr(r.total) + '</b>'
+  $('payouts').showModal()
+  $('payouts').scrollTop = 0
+}
+$('goalsBtn').onclick = showGoals
+$('dismissGoals').onclick = () => $('payouts').close()
+$('payouts').onclick = (e) => {
+  if (e.target !== $('payouts')) return
+  const rect = $('payouts').getBoundingClientRect()
+  if (
+    e.clientX < rect.left ||
+    e.clientX > rect.right ||
+    e.clientY < rect.top ||
+    e.clientY > rect.bottom
+  )
+    $('payouts').close()
+}
 function screen(state) {
   idleRendered = false
   document.body.dataset.state = state
@@ -349,10 +424,11 @@ function screen(state) {
   }
   if (state === 'run') prev = performance.now()
   $('raceGarage').hidden = state !== 'run'
+  $('goalsBtn').hidden = state === 'run'
+  $('goalsBtn').querySelector('span').textContent =
+    state === 'done' ? 'PAYOUT' : 'GOALS'
   $('help').textContent =
-    state === 'done'
-      ? 'RACE EARNINGS  +' + garage.earned.toLocaleString() + ' CR'
-      : controls
+    state === 'done' ? 'RACE EARNINGS  +' + cr(garage.earned) : controls()
   mode = state
   let play = mode === 'run'
   for (let id of ['menu', 'title', 'best']) $(id).hidden = play
@@ -377,7 +453,9 @@ function screen(state) {
         : 'SUNSET EXPRESS'
   if (!play) {
     keys = {}
+    held.clear()
     boost = false
+    dynamics.boostTime = dynamics.stage = 0
     document
       .querySelectorAll('#touch .on')
       .forEach((b) => b.classList.remove('on'))
@@ -423,21 +501,23 @@ $('audioBtn').onclick = () => {
 }
 onkeydown = (e) => {
   let k = e.key.toLowerCase()
+  if ($('payouts').open) return
   if (mode === 'garage') {
     if (k === 'escape') $('back').click()
     return
   }
-  if (k === 'enter' && e.target.tagName === 'BUTTON') return
+  if (
+    (k === 'enter' || k === ' ') &&
+    mode !== 'run' &&
+    e.target.tagName === 'BUTTON'
+  )
+    return
   if ([' ', 'arrowleft', 'arrowright', 'arrowdown', 'enter'].includes(k))
     e.preventDefault()
-  if (!e.repeat) {
-    if (k === 'p' || k === 'escape') pause()
-    else if (mode !== 'run' && (k === 'enter' || k === ' ')) {
-      start()
-      return
-    }
-  }
-  keys[k] = true
+  if (e.repeat) return
+  if (k === 'p' || k === 'escape') return pause()
+  if (mode !== 'run' && (k === 'enter' || k === ' ')) return start()
+  if (mode === 'run') keys[k] = true
 }
 onkeyup = (e) => (keys[e.key.toLowerCase()] = false)
 document.addEventListener('visibilitychange', () => {
@@ -446,16 +526,26 @@ document.addEventListener('visibilitychange', () => {
 onblur = () => {
   if (mode === 'run') pause()
 }
+// Keep touch sources independent so losing a pointer cannot release a
+// second finger or a keyboard key that is still down.
+const held = new Map()
+const down = (k) => !!keys[k] || !!held.get(k)?.size
 for (let b of document.querySelectorAll('[data-key]')) {
   b.onpointerdown = (e) => {
     b.setPointerCapture(e.pointerId)
-    keys[b.dataset.key] = true
+    const k = b.dataset.key
+    if (!held.has(k)) held.set(k, new Set())
+    held.get(k).add(e.pointerId)
     b.classList.add('on')
   }
-  b.onlostpointercapture = () => {
-    keys[b.dataset.key] = false
-    b.classList.remove('on')
-  }
+  b.onlostpointercapture =
+    b.onpointercancel =
+    b.onpointerup =
+      (e) => {
+        const active = held.get(b.dataset.key)
+        active?.delete(e.pointerId)
+        if (!active?.size) b.classList.remove('on')
+      }
 }
 function flash(str) {
   notice = 0.85
@@ -479,19 +569,20 @@ function step(dt) {
   const oldX = x,
     oldD = d
   let steer =
-      Number(!!(keys.d || keys.arrowright)) -
-      Number(!!(keys.a || keys.arrowleft)),
-    brake = keys.s || keys.arrowdown
+      Number(!!(down('d') || keys.arrowright)) -
+      Number(!!(down('a') || keys.arrowleft)),
+    brake = down('s') || keys.arrowdown
   run.blocked = traffic.some(
     (a) => a.z >= 3.5 && a.z < 5.6 && Math.abs(x - a.x) < 1.92 && a.passed,
   )
   boost =
-    !!(keys[' '] || keys.shift) &&
+    !!(down(' ') || keys.shift) &&
     nitro > 0 &&
     !brake &&
     !run.blocked &&
     hit < 1.3
   if (boost) nitro = Math.max(0, nitro - dt * tune.burn)
+  const oldStage = dynamics.stage
   ;({ x, v, vx } = drive(
     dynamics,
     tune,
@@ -506,7 +597,7 @@ function step(dt) {
     dt,
   ))
   trafficStep(traffic, dt, v, x, trafficRandom)
-  let marker = Math.floor(d / 250)
+  if (dynamics.stage === 2 && oldStage !== 2) cue(245, 980, 0.24, 0.11)
   time += dt
   d += v * dt
   run.sample(oldD, d, oldX, x, time, dt, v)
@@ -517,7 +608,6 @@ function step(dt) {
       notice = 1.7
     } else flash(Math.floor(d / 1000) + ' KM  /  ' + format(time))
   }
-  if (Math.floor(d / 250) > marker) garage.pay(150)
   notice -= dt
   hit -= dt
   if (notice <= 0 && $('toast').textContent) $('toast').textContent = ''
@@ -554,6 +644,7 @@ function step(dt) {
       if (!glance && a.z > 0) a.z = Math.max(a.z, 4.56)
       hit = 1.65
       boost = false
+      dynamics.boostTime = dynamics.stage = 0
       run.impact()
       cue(125, 28, 0.34, 0.21)
       flash(glance ? 'SIDESWIPE' : 'IMPACT')
@@ -564,7 +655,6 @@ function step(dt) {
       a.passed = true
       if (a.nearest < 2.98 && a.nearest >= 1.92 && hit <= 0) {
         const prize = run.pass()
-        garage.pay(prize)
         nitro = Math.min(100, nitro + tune.refill)
         cue(340 + run.combo * 80, 900 + run.combo * 100, 0.23, 0.08)
         flash('CLOSE PASS  +' + prize + ' CR')
@@ -572,11 +662,38 @@ function step(dt) {
     }
   }
   ringStep()
+  const amount = rewards.advance(d, run)
+  if (amount) {
+    const saving = !$('savings').hidden && $('savings').className !== 'ready'
+    garage.pay(amount)
+    if (saving && $('savings').className === 'ready') {
+      cue(500, 1500, 0.4, 0.13)
+      if (!rewards.unlocked) {
+        flash('PINNED UPGRADE READY')
+        notice = 1.6
+      }
+    }
+  }
+  if (rewards.unlocked) {
+    let bonus = 0,
+      count = 0,
+      title = ''
+    contracts.forEach(({ label, bonus: prize }, i) => {
+      if (rewards.complete & (1 << i)) count++
+      if (rewards.unlocked & (1 << i)) {
+        title = bonus ? 'GOALS COMPLETE' : label.toUpperCase()
+        bonus += prize
+      }
+    })
+    $('goalsHud').textContent = 'GOALS   ' + count + ' / ' + contracts.length
+    flash(title + '  +' + cr(bonus))
+    notice = 1.8
+    cue(660, 1320, 0.38, 0.14)
+  }
   if (run.drafting) nitro = Math.min(100, nitro + dt * 22)
   if (d >= 5000) {
     time = run.finish()
     cue(523, 1568, 0.65, 0.13)
-    garage.pay(2000)
     if (!best || time < best) {
       best = time
       try {
@@ -603,7 +720,7 @@ box(0xeaff50, 0, 6.65, 0, 19.6, 0.12, 0.4)
 box(0xffffff, 0, 0.022, 0, 19, 0.02, 0.55)
 const finish = bake()
 scene.add(finish)
-import { garageUI } from './garage.js?v=10'
+import { garageUI } from './garage.js?v=11'
 const studio = new T.Scene(),
   lens = new T.PerspectiveCamera(36, 1, 0.1, 100)
 studio.background = new T.Color(0x19142c)
@@ -665,13 +782,12 @@ const garage = garageUI(
     workshop.install(event, finish)
   },
 )
-$('raceGarage').onclick = () => {
-  if (mode === 'run') {
-    pause()
-    $('shop').click()
-  }
-}
-$('shop').onclick = () => {
+$('raceGarage').onclick = $('shop').onclick = () => openShop(false)
+$('savings').onclick = $('payoutTarget').onclick = () => openShop(true)
+function openShop(jump) {
+  if ($('payouts').open) $('payouts').close()
+  if (mode === 'run') pause()
+  if (mode === 'garage') return
   $('summary').hidden = true
   returnMode = mode
   idleRendered = false
@@ -689,7 +805,7 @@ $('shop').onclick = () => {
   player.rotation.set(0, 0, 0)
   exhaust(0)
   workshop.open()
-  garage.open()
+  garage.open(jump)
 }
 $('back').onclick = () => {
   workshop.close()
@@ -892,7 +1008,6 @@ function ringStep() {
   ) {
     nitro = Math.min(100, nitro + 45)
     run.rings++
-    garage.pay(125)
     cue(640, 1440, 0.32, 0.12)
     flash('NITRO RING  +125 CR')
   }
@@ -991,6 +1106,15 @@ function raceView(light) {
   $('distance').textContent = (d / 1000).toFixed(2) + ' / 5 KM'
   $('clock').textContent = format(time)
   $('fuel').style.width = nitro + '%'
+  $('fuel').classList.toggle('second', dynamics.stage === 2)
+  $('nitroLabel').textContent =
+    tune.Nitro === 3
+      ? dynamics.stage === 2
+        ? 'NITRO  /  II'
+        : boost
+          ? 'NITRO  /  I'
+          : 'TWIN-STAGE'
+      : 'NITRO'
 }
 
 const sunset = new T.Color(0xff9370),
@@ -1056,7 +1180,7 @@ function frame(now) {
   ambient.intensity = 1.8 + 0.21 * day - 0.66 * night
   ambient.color.copy(coolSun).lerp(moonlight, night * 0.68)
   finish.position.x = horizon(d, 5000 - d)
-  world.update(d, x, keys.s || keys.arrowdown, boost, light)
+  world.update(d, x, down('s') || keys.arrowdown, boost, light)
   contact.count = 0
   contact.material.uniforms.night.value = night
   for (const a of traffic) {

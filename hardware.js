@@ -59,7 +59,7 @@ function factory(part) {
 }
 function engineBay(f, root) {
   const { box, cyl, ring, add, pipe, bolt, flush } = f
-  // Fixed firewall, radiator, strut towers and runners.
+  // Fixed firewall, radiator and strut towers.
   box(black, 0, 0.377, 0, 1.69, 0.105, 1.115)
   box(carbon, 0, 0.61, 0.509, 1.66, 0.53, 0.065)
   box(black, 0, 0.61, -0.507, 1.57, 0.285, 0.067)
@@ -100,6 +100,18 @@ function engineBay(f, root) {
       [0.216 * s, 0.864, 0.438],
       [0, 0.851, 0.433],
     ])
+    for (let j = 0; j < 5; j++) bolt(0.73 * s, 0.842, -0.378 + 0.186 * j)
+  }
+  box(graphite, 0, 0.566, 0, 0.398, 0.25, 0.694)
+  box(black, 0, 0.675, 0.003, 0.371, 0.095, 0.702)
+  cyl(steel, 0, 0.562, -0.365, 0.104, 0.047, pi / 2)
+  cyl(carbon, 0, 0.562, -0.395, 0.079, 0.026, pi / 2)
+  for (let j = -5; j <= 5; j++)
+    box(steel, 0.041 * j, 0.851, 0.476, 0.022, 0.022, 0.056)
+  flush(root)
+  const six = pivot(root),
+    eight = pivot(root)
+  for (const s of [-1, 1]) {
     for (let j = 0; j < 6; j++) {
       const z = -0.255 + 0.094 * j
       pipe(
@@ -115,15 +127,41 @@ function engineBay(f, root) {
       )
       bolt(s * 0.194, 0.763, z)
     }
-    for (let j = 0; j < 5; j++) bolt(0.73 * s, 0.842, -0.378 + 0.186 * j)
   }
-  box(graphite, 0, 0.566, 0, 0.398, 0.25, 0.694)
-  box(black, 0, 0.675, 0.003, 0.371, 0.095, 0.702)
-  cyl(steel, 0, 0.562, -0.365, 0.104, 0.047, pi / 2)
-  cyl(carbon, 0, 0.562, -0.395, 0.079, 0.026, pi / 2)
-  for (let j = -5; j <= 5; j++)
-    box(steel, 0.041 * j, 0.851, 0.476, 0.022, 0.022, 0.056)
-  flush(root)
+  flush(six)
+  // Paired V8 banks with individual coil packs and polished intake runners.
+  for (const s of [-1, 1]) {
+    box(carbon, 0.204 * s, 0.693, 0, 0.133, 0.132, 0.61, 0, 0, -s * 0.24)
+    box(blue, 0.221 * s, 0.762, 0, 0.07, 0.014, 0.566, 0, 0, -s * 0.24)
+    for (let i = 0; i < 4; i++) {
+      const z = -0.214 + 0.142 * i
+      pipe(
+        steel,
+        0.035,
+        [
+          [s * 0.049, 0.732, z],
+          [s * 0.115, 0.764, z],
+          [s * 0.179, 0.73, z],
+          [s * 0.23, 0.62, z + 0.03],
+        ],
+        10,
+      )
+      box(black, 0.209 * s, 0.765, z, 0.085, 0.031, 0.082, 0, 0, -s * 0.24)
+      bolt(0.226 * s, 0.781, z)
+      pipe(
+        graphite,
+        0.022,
+        [
+          [s * 0.264, 0.681, z],
+          [s * 0.304, 0.662, z],
+          [s * 0.358, 0.577, z + 0.026],
+        ],
+        8,
+      )
+    }
+  }
+  flush(eight)
+  eight.visible = false
   const cover = pivot(root, 0, 0.753, 0.028)
   add('cover', carbon, 0, 0, 0, up)
   add('spine', black, 0, 0.052, 0.008, up)
@@ -160,7 +198,19 @@ function engineBay(f, root) {
   flush(cover)
   box(ice, 0, 0.068, -0.224, 0.073, 0.004, 0.008)
   flush(cover, glow)
-  return cover
+  const banks = pivot(cover)
+  for (const side of [-1, 1]) {
+    box(graphite, 0.151 * side, 0.01, -0.018, 0.079, 0.084, 0.535)
+    box(blue, 0.169 * side, 0.055, -0.018, 0.038, 0.008, 0.53)
+    for (let i = 0; i < 4; i++) {
+      const z = -0.215 + i * 0.134
+      box(silver, 0.148 * side, 0.061, z, 0.065, 0.01, 0.013)
+      bolt(0.17 * side, 0.062, z + 0.026)
+    }
+  }
+  flush(banks)
+  banks.visible = false
+  return { cover, six, eight, banks }
 }
 function turbos(f, root) {
   const { box, cyl, ring, add, pipe, flush } = f
@@ -347,7 +397,7 @@ export function makeHardware(part) {
   const engine = pivot(root, 0, 0, -1.74),
     cargo = pivot(root, 0, 0, 2),
     strut = pivot(root, 1, 0.5, -1.48)
-  const cover = engineBay(f, engine),
+  const bay = engineBay(f, engine),
     twins = turbos(f, engine),
     blower = supercharger(f, engine)
   const bottlesByLevel = bottles(f, cargo),
@@ -370,7 +420,7 @@ export function makeHardware(part) {
   return {
     root,
     engine,
-    cover,
+    ...bay,
     twins,
     blower,
     cargo,

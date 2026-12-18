@@ -1,4 +1,5 @@
-import { cars, carIds, categories, stats, rate } from './cars.js?v=10'
+import { cars, carIds, categories, stats, rate } from './cars.js?v=11'
+import { cr, fresh, decodeSave, quote, tracked } from './economy.js?v=11'
 
 const icons = {
   Engine:
@@ -16,46 +17,33 @@ const icons = {
   Paint: 'M7 22V10h10v12zM8 10l2-4h4l2 4M12 6V3h3M18 3l3-1m-3 4 3 1M7 14h10',
 }
 const bars = [
-  ['speed', 'SPEED', (m) => Math.round(m.top) + ' KM/H'],
-  ['launch', 'LAUNCH', (m) => m.launch.toFixed(2) + ' S'],
-  ['handling', 'HANDLING', (m) => m.swerve.toFixed(2) + ' M'],
-  ['braking', 'BRAKING', (m) => m.stop.toFixed(1) + ' M'],
+  ['speed', 'BOOST MAX', (m) => Math.round(m.top) + ' KM/H'],
+  ['launch', '0–100', (m) => m.launch.toFixed(2) + ' S'],
+  ['handling', 'SWERVE', (m) => m.swerve.toFixed(2) + ' M'],
+  ['braking', '100–0', (m) => m.stop.toFixed(1) + ' M'],
   ['nitro', 'NITRO', (m) => m.boost.toFixed(1) + ' S'],
 ]
-const fresh = () => ({
-  owned: [],
-  build: Object.fromEntries(categories.map((k) => [k, 0])),
-})
-// Keep only fitted parts that still exist, so saves survive new categories.
-function restore(id, record) {
-  const entry = fresh()
-  if (Array.isArray(record?.owned))
-    entry.owned = record.owned.filter((x) => typeof x === 'string')
-  for (const category of categories) {
-    const item = record?.build?.[category]
-    if (Number.isInteger(item) && cars[id].catalog[category][item])
-      entry.build[category] = item
-  }
-  return entry
-}
-
 export function garageUI($, apply, install) {
-  const key = 'redlineGarage1',
-    save = { credits: 0, car: 'm4', garage: ['m4'], cars: {} }
-  try {
-    const record = JSON.parse(localStorage.getItem(key))
-    if (record) {
-      if (Number.isFinite(record.credits)) save.credits = record.credits
-      // Saves from before the second car hold the M4 at the top level.
-      save.cars.m4 = restore('m4', record.cars?.m4 ?? record)
-      for (const id of carIds)
-        if (id !== 'm4' && record.cars?.[id])
-          save.cars[id] = restore(id, record.cars[id])
-      save.garage = carIds.filter((id) => id === 'm4' || save.cars[id])
-      if (save.garage.includes(record.car)) save.car = record.car
+  const key = 'redlineGarage1'
+  let save = decodeSave(null),
+    raw = null,
+    volatile = false,
+    opened = false
+  function read() {
+    if (volatile) return false
+    try {
+      const next = localStorage.getItem(key)
+      if (next === raw) return false
+      save = decodeSave(JSON.parse(next))
+      raw = next
+      return true
+    } catch {
+      // Keep the active wallet if storage is unavailable or corrupt.
+      volatile = true
+      return false
     }
-  } catch {}
-  save.cars.m4 ??= fresh()
+  }
+  read()
   let view = save.car,
     tab = 'Engine',
     choice = 0,
@@ -67,49 +55,119 @@ export function garageUI($, apply, install) {
   const owns = (id) => save.garage.includes(id)
   const catalog = () => cars[view].catalog
   const race = () => stats(save.car, save.cars[save.car].build)
-  function balance() {
-    $('cash').textContent = $('wallet').textContent =
-      save.credits.toLocaleString() + ' CR'
-    $('earned').textContent = '+' + earned.toLocaleString() + ' CR'
+  const order = () => quote(save, view, tab, choice)
+  function pinned() {
+    const p = save.target
+    return (
+      p?.id === view &&
+      (p.index === 0 ? !owns(view) : p.category === tab && p.index === choice)
+    )
   }
-  function write() {
-    try {
-      localStorage.setItem(
-        key,
-        JSON.stringify({
-          credits: save.credits,
-          car: save.car,
-          garage: save.garage,
-          cars: save.cars,
-          // Older versions read the M4 from here.
-          owned: save.cars.m4.owned,
-          build: save.cars.m4.build,
-        }),
+  function balance() {
+    $('wallet').textContent = cr(save.credits)
+    $('cash').textContent =
+      cr(save.credits) + (volatile ? ' • SESSION ONLY' : '')
+    $('earned').textContent = '+' + cr(earned)
+    const target = tracked(save)
+    $('savings').hidden = $('payoutTarget').hidden = !target
+    if (target) {
+      const gap = target.shortfall
+        ? cr(target.shortfall) + ' TO GO'
+        : 'READY TO BUY'
+      $('pinName').textContent = target.title
+      $('pinGap').textContent = gap
+      $('pinBar').style?.setProperty?.(
+        '--progress',
+        Math.min(100, (100 * save.credits) / target.cost) + '%',
       )
-    } catch {
-      $('cash').textContent += ' • SESSION ONLY'
+      $('savings').className = target.enabled ? 'ready' : ''
+      $('payoutTarget').textContent = target.title + '  /  ' + gap + '  ›'
     }
   }
-  function pay(n) {
-    save.credits += n
-    earned += Math.max(0, n)
+  function write() {
+    if (save.target && !tracked(save)) delete save.target
+    if (!volatile) {
+      try {
+        const next = JSON.stringify({
+          ...save,
+          owned: save.cars.m4.owned,
+          build: save.cars.m4.build,
+        })
+        localStorage.setItem(key, next)
+        raw = next
+      } catch {
+        volatile = true
+      }
+    }
     balance()
+  }
+  function sync() {
+    if (pending || !read()) return false
+    balance()
+    if (opened) show()
+    return true
+  }
+  globalThis.addEventListener?.('storage', (e) => {
+    if (!e.key || e.key === key) sync()
+  })
+  for (const type of ['pageshow', 'focus'])
+    globalThis.addEventListener?.(type, sync)
+  function pay(n) {
+    if (!Number.isSafeInteger(n) || n <= 0) return
+    const changed = read()
+    if (!Number.isSafeInteger(save.credits + n)) return
+    save.credits += n
+    earned += n
     write()
+    if (opened && !pending) {
+      if (changed) show()
+      else checkout()
+    }
   }
   function label(i) {
-    return entry().build[tab] === i
-      ? 'FITTED'
-      : !i || entry().owned.includes(tab + i)
-        ? 'OWNED'
-        : catalog()[tab][i][1].toLocaleString() + ' CR'
+    const q = quote(save, view, tab, i)
+    if (q.vehicle) return i === 0 ? 'STOCK' : cr(q.price)
+    return q.fitted ? 'FITTED' : q.owned ? 'OWNED' : cr(q.price)
+  }
+  function checkout() {
+    const q = order()
+    $('pin').hidden = !q.cost
+    $('pin').textContent = pinned()
+      ? '★ PINNED'
+      : q.vehicle
+        ? '☆ PIN ' + cars[view].badge
+        : '☆ PIN'
+    $('pin').setAttribute?.('aria-pressed', String(pinned()))
+    $('pin').title =
+      (pinned() ? 'Stop tracking ' : 'Track ') + q.name + ' on the race HUD'
+    $('purchaseKind').textContent = q.vehicle
+      ? cars[view].badge + ' • STOCK CAR  ' + cr(q.cost)
+      : q.fitted
+        ? 'CURRENT SETUP'
+        : q.owned
+          ? 'OWNED PART'
+          : 'PART  ' + cr(q.cost)
+    $('receipt').textContent = volatile
+      ? 'Session only'
+      : q.shortfall || q.fitted
+        ? 'Wallet  ' + cr(save.credits)
+        : 'After  ' + cr(q.after)
+    $('buy').disabled = !q.enabled
+    $('buy').textContent = q.fitted
+      ? 'EQUIPPED'
+      : q.shortfall
+        ? 'NEED ' + q.shortfall.toLocaleString('en-US') + ' MORE CR'
+        : q.vehicle
+          ? 'BUY ' + cars[view].badge + '  /  ' + cr(q.cost)
+          : q.owned
+            ? 'EQUIP FREE'
+            : 'BUY & EQUIP  /  ' + cr(q.cost)
   }
   const selection = () => stats(view, { ...entry().build, [tab]: choice })
-  function meters(now, next) {
-    const a = rate(now),
-      b = rate(next)
+  function meters(a, b) {
     const change = b.pi - a.pi
     let html =
-      '<div class="rating"><b class="grade ' +
+      '<div class="rating">PERFORMANCE <b class="grade ' +
       a.grade +
       '">' +
       a.grade +
@@ -143,6 +201,9 @@ export function garageUI($, apply, install) {
         '%;--next:' +
         to +
         '%"></i><span>' +
+        (figure(a.measured) !== figure(b.measured)
+          ? '<s>' + figure(a.measured).split(' ')[0] + '</s> '
+          : '') +
         figure(b.measured) +
         '</span></div>'
     }
@@ -154,10 +215,14 @@ export function garageUI($, apply, install) {
     if (refocus) apply(preview, tab)
     const car = cars[view]
     $('carName').textContent = car.title
-    $('carClass').textContent = rate(stats(view, entry().build)).grade
+    const current = rate(stats(view, entry().build))
+    $('carClass').textContent = current.grade
     $('carClass').className = 'grade ' + $('carClass').textContent
     $('carPrev').disabled = $('carNext').disabled = !!pending
-    $('stats').innerHTML = meters(stats(view, entry().build), preview)
+    $('stats').innerHTML = meters(
+      current,
+      entry().build[tab] === choice ? current : rate(preview),
+    )
     $('tabs').replaceChildren()
     $('choices').replaceChildren()
     for (let k of categories) {
@@ -173,6 +238,7 @@ export function garageUI($, apply, install) {
       b.className = k === tab ? 'active' : ''
       b.onclick = () => {
         if (pending) return
+        compare(false)
         tab = k
         choice = entry().build[k]
         show()
@@ -180,11 +246,7 @@ export function garageUI($, apply, install) {
       $('tabs').append(b)
     }
     $('choices').className =
-      tab === 'Paint'
-        ? 'swatches'
-        : catalog()[tab].length > 3
-          ? 'many'
-          : ''
+      tab === 'Paint' ? 'swatches' : catalog()[tab].length > 3 ? 'many' : ''
     catalog()[tab].forEach(([name, , , , look], i) => {
       const color = tab === 'Paint' ? look : null
       const b = document.createElement('button')
@@ -210,46 +272,35 @@ export function garageUI($, apply, install) {
       }
       $('choices').append(b)
     })
-    const [name, price, desc] = catalog()[tab][choice],
-      owned = label(choice) === 'OWNED',
-      fitted = choice === entry().build[tab]
+    const [name, , desc] = catalog()[tab][choice]
     $('partName').textContent = name
     $('partType').textContent = tab === 'Body' ? 'Body kit' : tab
-    if (!own) {
-      $('condition').textContent = 'TEST DRIVE ONLY'
-      $('spec').textContent = car.blurb + ' Buy the car to keep parts.'
-      $('buy').disabled = save.credits < car.price
-      $('buy').textContent =
-        save.credits < car.price
-          ? 'NEED ' +
-            (car.price - save.credits).toLocaleString() +
-            ' MORE CR FOR THE ' +
-            car.badge
-          : 'BUY ' + car.name.toUpperCase() + '  /  ' +
-            car.price.toLocaleString() + ' CR'
-      return
-    }
-    $('condition').textContent = fitted ? 'FITTED' : 'PREVIEW'
-    $('spec').textContent = desc
-    $('buy').disabled = fitted || (!owned && save.credits < price)
-    $('buy').textContent = fitted
-      ? 'EQUIPPED'
-      : owned
-        ? 'EQUIP FREE'
-        : save.credits < price
-          ? 'NEED ' + (price - save.credits).toLocaleString() + ' MORE CR'
-          : 'BUY & EQUIP  /  ' + label(choice)
+    $('condition').textContent = !own
+      ? 'CAR PREVIEW'
+      : order().fitted
+        ? 'FITTED'
+        : 'PREVIEW'
+    $('spec').textContent = own
+      ? desc
+      : choice
+        ? 'Test fit only. The stock car comes without this upgrade.'
+        : car.blurb
+    checkout()
   }
   function lock(busy) {
     for (const id of ['tabs', 'choices'])
       for (const b of $(id).children) b.disabled = busy
     $('actions').hidden = busy
     $('skip').hidden = !busy
+    $('account').hidden = busy
+    $('pin').disabled = $('compare').disabled = busy
     $('overview').disabled = busy
     $('carPrev').disabled = $('carNext').disabled = busy
   }
   function browse(step) {
     if (pending) return
+    sync()
+    compare(false)
     view = carIds[(carIds.indexOf(view) + step + carIds.length) % carIds.length]
     // Browsing an owned car takes it to the next race.
     if (owns(view) && save.car !== view) {
@@ -262,24 +313,38 @@ export function garageUI($, apply, install) {
       : cars[view].name + ': preview and test fit parts for free.'
     show()
   }
-  function buyCar() {
+  function buyCar(q) {
     const car = cars[view]
-    if (owns(view) || save.credits < car.price) return
     save.cars[view] = fresh()
     save.garage = carIds.filter((id) => id === view || owns(id))
     save.car = view
-    pay(-car.price)
+    save.credits = q.after
+    write()
     choice = entry().build[tab]
-    $('statusText').textContent = car.name + ' bought. It is your race car.'
+    compare(false)
     show()
+    $('statusText').textContent = car.name + ' bought. It is your race car.'
   }
   function fit(demo) {
-    if (pending) return
-    if (!demo && !owns(view)) return buyCar()
+    if (!opened || pending) return
+    const displayed = order()
+    // Recheck storage in case a second tab committed before its storage
+    // event reached us. Never substitute a different purchase on click.
+    const changed = sync()
+    const q = order()
+    if (!demo) {
+      if (
+        changed &&
+        (q.vehicle !== displayed.vehicle || q.cost !== displayed.cost)
+      ) {
+        $('statusText').textContent = 'Garage updated. Review your selection.'
+        return
+      }
+      if (!q.enabled) return
+      if (q.vehicle) return buyCar(q)
+    }
     const current = entry().build[tab]
-    const cost =
-      demo || label(choice) === 'OWNED' ? 0 : catalog()[tab][choice][1]
-    if (!demo && (cost > save.credits || current === choice)) return
+    const cost = demo ? 0 : q.cost
     const event = {
       tab,
       before: stats(view, entry().build),
@@ -293,7 +358,9 @@ export function garageUI($, apply, install) {
     if (!demo) {
       if (cost) entry().owned.push(tab + choice)
       entry().build[tab] = choice
-      pay(-cost)
+      save.car = view
+      save.credits = q.after
+      write()
     }
     if (!install) {
       show()
@@ -305,9 +372,33 @@ export function garageUI($, apply, install) {
       if (pending !== event) return
       pending = null
       lock(false)
-      show(false)
+      if (!sync()) show(false)
     })
   }
+  function compare(open) {
+    $('detail').scrollTop = 0
+    $('detail').className = open ? 'comparing' : ''
+    $('compare').setAttribute?.('aria-expanded', String(open))
+    $('compare').textContent = open ? 'PARTS' : 'STATS'
+  }
+  $('pin').onclick = () => {
+    if (!opened || pending) return
+    const before = order()
+    sync()
+    const current = order()
+    if (!current.cost || current.vehicle !== before.vehicle) return
+    if (pinned()) delete save.target
+    else
+      save.target = current.vehicle
+        ? { id: view, category: 'Engine', index: 0 }
+        : { id: view, category: tab, index: choice }
+    write()
+    checkout()
+    $('statusText').textContent = pinned()
+      ? current.name + ' will be tracked during the race.'
+      : 'Tracking stopped.'
+  }
+  $('compare').onclick = () => compare($('detail').className !== 'comparing')
   $('buy').onclick = () => fit(false)
   $('demo').onclick = () => fit(true)
   $('carPrev').onclick = () => browse(-1)
@@ -316,19 +407,29 @@ export function garageUI($, apply, install) {
   apply(race())
   return {
     pay,
-    open() {
-      view = save.car
-      choice = entry().build[tab]
+    sync,
+    open(jump = false) {
+      sync()
+      opened = true
+      compare(false)
+      const target = jump && tracked(save)
+      view = target ? target.id : save.car
+      if (target) tab = target.category
+      choice = target ? target.index : entry().build[tab]
       show()
     },
     close() {
+      opened = false
       pending = null
+      sync()
       lock(false)
       view = save.car
       apply(race())
     },
     reset() {
       earned = 0
+      sync()
+      apply(race())
       balance()
     },
     get earned() {

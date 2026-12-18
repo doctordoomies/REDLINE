@@ -26,6 +26,8 @@ export function chassis() {
     shift: 0,
     road: 0,
     scrub: 0,
+    boostTime: 0,
+    stage: 0,
     spin: 0,
     speed: 0,
     ax: 0,
@@ -50,6 +52,9 @@ export function drive(
   const induction = tune.induction ?? tune.Engine,
     boostTop = tune.boostTop ?? (tune.Nitro === 2 ? 5 : 0),
     boostAccel = tune.boostAccel ?? (tune.Nitro === 2 ? 6 : 0)
+  const twin = tune.Nitro === 3
+  state.boostTime = twin && boost && !brake ? state.boostTime + dt : 0
+  state.stage = !boost || brake ? 0 : state.boostTime >= 1 - 1e-8 ? 2 : 1
   const bend = curvature(d),
     handling =
       (tune.handling ?? [1, 1.19, 0.85][tune.Stance]) * (tune.grip ?? 1)
@@ -91,7 +96,7 @@ export function drive(
   let ax = brake
     ? -(tune.brake ?? 31)
     : boost
-      ? 23 + 6 * sunset + power + boostAccel
+      ? 23 + 6 * sunset + power + boostAccel + (state.stage === 2 ? 7 : 0)
       : speed > vmax
         ? -9
         : torque * (state.shift > 0 ? 0.25 : 1)
@@ -108,7 +113,9 @@ export function drive(
     nx = sign * 8.64
     v = Math.max(
       0,
-      v - (tune.wall ?? (tune.Stance === 2 ? 0.4 : 1)) * (dt * 15 + severity * 0.39),
+      v -
+        (tune.wall ?? (tune.Stance === 2 ? 0.4 : 1)) *
+          (dt * 15 + severity * 0.39),
     )
     vx = -sign * severity * 0.16
     if (severity > 2) state.scrub = 0.28

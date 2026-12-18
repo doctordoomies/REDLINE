@@ -11,6 +11,7 @@ export class Run {
   constructor() {
     this.trace = [[0, 0]]
     this.rings = 0
+    this.passCredits = 0
     this.cursor = 1
     this.combo =
       this.maxCombo =
@@ -52,7 +53,9 @@ export class Run {
     this.combo = Math.min(5, this.combo + 1)
     this.maxCombo = Math.max(this.maxCombo, this.combo)
     this.comboLeft = 5
-    return 100 * this.combo
+    const prize = 100 * this.combo
+    this.passCredits += prize
+    return prize
   }
   impact() {
     this.hits++

@@ -1,5 +1,5 @@
 import * as T from './three.js'
-import { makeHardware } from './hardware.js?v=10'
+import { makeHardware } from './hardware.js?v=11'
 import { fitFrame } from './fit.js?v=10'
 
 // Local focal point, yaw, pitch and minimum width and height in metres.
@@ -12,7 +12,7 @@ const shots = {
   Aero: [0, 1.25, 2, -0.46, 0.33, 2.97, 1.76],
   Rims: [1.2, 0.41, -1.48, -0.94, 0.16, 1.75, 1.34],
   Paint: [0, 0.72, 0, -1.16, 0.24, 6.45, 3.2],
-  Body: [0, 0.55, -0.25, -0.62, 0.2, 6.3, 2.9],
+  Body: [0, 0.61, -0.15, -2.37, 0.35, 6.5, 3.25],
   Tires: [1.3, 0.4, -1.48, -1.05, 0.14, 1.9, 1.4],
   Brakes: [1.0, 0.42, -1.48, -1.2, 0.14, 1.75, 1.3],
 }
@@ -38,7 +38,7 @@ const wheelTabs = ['Stance', 'Rims', 'Tires', 'Brakes']
 function guides() {
   const group = new T.Group(),
     geo = new T.BufferGeometry()
-  const position = new T.BufferAttribute(new Float32Array(6 * 2 * 3), 3)
+  const position = new T.BufferAttribute(new Float32Array(24 * 2 * 3), 3)
   geo.setAttribute('position', position)
   const lines = new T.LineSegments(
     geo,
@@ -158,7 +158,7 @@ export function createWorkshop(coupe, parts, lens, $, motion, cue) {
     $('stepLabel').textContent = event.demo
       ? 'TEST FIT  /  FREE'
       : event.cost
-        ? '−' + event.cost.toLocaleString() + ' CR'
+        ? '−' + event.cost.toLocaleString('en-US') + ' CR'
         : 'OWNED  /  FREE'
     $('meter').style.transform = 'scaleX(0)'
     $('condition').textContent = event.demo ? 'TEST FIT' : 'INSTALLING'
@@ -242,7 +242,9 @@ export function createWorkshop(coupe, parts, lens, $, motion, cue) {
   }
 
   function enginePose(E, move, away, shift, lines, spin) {
-    const { cover, twins, blower } = hardware
+    const { cover, six, eight, banks, twins, blower } = hardware
+    banks.visible = eight.visible = active.car === 'm5'
+    six.visible = !eight.visible
     const kit = looks(active).Engine
     const rise = ease(clamp((E - 0.24) / 0.64)),
       lift = rise * move,
@@ -337,7 +339,7 @@ export function createWorkshop(coupe, parts, lens, $, motion, cue) {
           )
     })
   }
-  function wheelPose(S, R, P, move, wheel, away, shift, lines, spin) {
+  function wheelPose(S, R, P, W, B, move, wheel, away, shift, lines, spin) {
     const { strut, shocks } = hardware
     const travel = ease(clamp((wheel - 0.34) / 0.66)),
       out = ease(clamp(wheel / 0.36))
@@ -390,6 +392,45 @@ export function createWorkshop(coupe, parts, lens, $, motion, cue) {
     rim.position.z = 1.19 * travel
     // Hold the disc at the axle as the tire slides out, then rolls clear.
     front.brake.position.copy(rim.position).negate()
+    // Detach rubber from the barrel for a compound change. Keep the
+    // mounting point fixed while the old and new treads roll past it.
+    const tire = W * travel
+    const disc = B * travel
+    const lift = move * disc
+    front.tread.position.set(
+      0.24 * tire,
+      (0.055 + 0.43 * away) * tire,
+      (-1.42 + 1.14 * shift) * tire,
+    )
+    front.tread.rotation.x = tire * (0.32 + shift * 3.9)
+    front.rotor.position.set(
+      0.29 * lift,
+      0.073 * lift + 0.5 * away * disc,
+      (0.92 * shift - 0.11 * move) * disc,
+    )
+    front.rotor.rotation.x = lift * 0.32 + shift * disc * 2.5
+    front.caliper.position.set(
+      0.18 * lift,
+      0.23 * lift + 0.53 * away * disc,
+      (0.14 * move + 0.9 * shift) * disc,
+    )
+    front.bridge.visible = front.detail.visible =
+      disc > 0.02 || tire > 0.02 || S > 0.1 || R > 0.1
+    if (lines && (tire > 0.15 || lift > 0.15)) {
+      const y = 0.36 - body.position.y
+      const part = tire > lift ? front.tread : front.rotor
+      const px = 0.874 + part.position.x + (tire > lift ? rim.position.x : 0)
+      const pz = -1.48 + part.position.z + (tire > lift ? rim.position.z : 0)
+      for (const sign of [-1, 1])
+        rails.line(
+          0.95,
+          y + sign * 0.117,
+          -1.48,
+          px,
+          y + part.position.y + sign * 0.117,
+          pz,
+        )
+    }
     face.position.set(
       0.437 * pop,
       0.068 * pop + 0.68 * R * away,
@@ -412,17 +453,13 @@ export function createWorkshop(coupe, parts, lens, $, motion, cue) {
   function kitPose(K, move, away, shift, lines) {
     const out = K * move * 0.32
     for (const piece of coupe.kit) {
-      const { dir } = piece.userData
+      const { dir, center } = piece.userData
       piece.position.set(
         dir.x * out + shift * 2.85 * K,
-        dir.y * out + 0.44 * away * K,
+        Math.max(-0.09 - body.position.y, dir.y * out) + 0.44 * away * K,
         dir.z * out,
       )
       if (lines && out > 0.03) {
-        const center = (piece.userData.center ??= new T.Box3()
-          .setFromObject(piece)
-          .getCenter(new T.Vector3())
-          .sub(piece.position))
         rails.line(
           center.x,
           center.y,
@@ -492,12 +529,13 @@ export function createWorkshop(coupe, parts, lens, $, motion, cue) {
           2,
         )
     kitPose(K, move, away, shift, lines)
-    // Tires and brakes slide the wheel clear without the strut, leaving
-    // the disc and caliper at the axle.
+    // Clear the wheel separately from the tire and brake swap.
     wheelPose(
       S,
       R,
       P,
+      W,
+      B,
       move,
       Math.max(S, W, B) * (frame?.wheel ?? spread),
       away,
@@ -556,7 +594,11 @@ export function createWorkshop(coupe, parts, lens, $, motion, cue) {
     lip.position.set(0, 0, 0)
     duck.position.set(0, 0, 0)
     for (const piece of coupe.kit) piece.position.set(0, 0, 0)
-    front.brake.position.set(0, 0, 0)
+    front.bridge.visible = front.detail.visible = false
+    for (const part of [front.tread, front.rotor, front.caliper, front.brake]) {
+      part.position.set(0, 0, 0)
+      part.rotation.x = 0
+    }
     front.face.position.set(0, 0, 0)
     front.face.rotation.x = 0
     for (const w of wheels) w.rim.position.set(0, 0, 0)

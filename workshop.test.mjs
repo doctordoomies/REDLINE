@@ -345,3 +345,56 @@ test('an ECU tune flashes without pulling hardware', () => {
   const later = Array.from({ length: 200 }, (_, i) => fitFrame(swap, i / 60))
   assert.ok(later.some((f) => f.stage === 'Removing Factory'))
 })
+
+test('independent tread and rotor installs clear the hub and reset on an interrupted swap', (t) => {
+  const { tab, choice, step, click, open, close, coupe } = setup(t)
+  const front = coupe.wheels.find((w) => w.detail)
+  for (const name of ['TIRES', 'BRAKES']) {
+    tab(name)
+    choice(1)
+    step(1.3)
+    assert.equal(front.detail.visible, true)
+    if (name === 'TIRES') {
+      assert.ok(front.tread.position.z < -1.2)
+      assert.ok(front.tread.position.clone().add(front.rim.position).x > 0.65)
+      assert.equal(front.rotor.position.length(), 0)
+    } else {
+      assert.ok(front.rotor.position.x > 0.26)
+      assert.ok(front.caliper.position.y > 0.2)
+    }
+    click('demo')
+    step(1.1)
+    assert.ok((name === 'TIRES' ? front.tread : front.rotor).position.y > 0.36)
+    close()
+    assert.equal(front.detail.visible, false)
+    for (const part of [front.tread, front.rotor, front.caliper]) {
+      assert.equal(part.position.length(), 0)
+      assert.equal(part.rotation.x, 0)
+    }
+    open()
+  }
+  close()
+})
+
+test('CS carbon uses a separate finish and a lowered splitter stays above the studio floor', (t) => {
+  const { tab, choice, step, click, close, coupe } = setup(t, 99999)
+  const paint = coupe.hood.surface.material
+  click('carNext')
+  click('buy')
+  tab('STANCE')
+  choice(1)
+  click('buy')
+  click('skip')
+  step(0.15)
+  tab('BODY')
+  choice(2)
+  step(1.2)
+  assert.equal(coupe.hood.surface.material.defines.CARBON, 1)
+  assert.ok(coupe.body.position.y < 0)
+  for (const piece of coupe.kit)
+    assert.ok(new T.Box3().setFromObject(piece).min.y > 0)
+  for (const piece of coupe.kit)
+    assert.ok(Number.isFinite(piece.userData.center.z))
+  close()
+  assert.equal(coupe.hood.surface.material, paint)
+})

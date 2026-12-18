@@ -1,4 +1,4 @@
-import { chassis, drive } from './drive.js?v=9'
+import { chassis, drive } from './drive.js?v=11'
 
 // Each car keeps the shared rig (axles, hood and trunk hinges, wing mounts),
 // so every exploded view and install animation works on every body.
@@ -172,7 +172,7 @@ export const cars = {
         [
           'Twin-stage',
           8200,
-          '8.3 seconds of boost, a second stage that hits harder and 29 km/h more top speed. Close passes refill 40%.',
+          'Hold for 1 s to fire stage two. 8.3 s total, +29 km/h and 40% refill per close pass.',
           { burn: 12, refill: 12, top: 8, boostTop: 8, boostAccel: 8 },
           3,
         ],
@@ -253,10 +253,7 @@ export const cars = {
         ],
       ],
       Rims: rims,
-      Paint: [
-        ['Solar gold', 0, 'Factory finish.', null, 0xffb509],
-        ...palette,
-      ],
+      Paint: [['Solar gold', 0, 'Factory finish.', null, 0xffb509], ...palette],
     },
   },
   m5: {
@@ -357,7 +354,7 @@ export const cars = {
         [
           'Twin-stage',
           9600,
-          '8.3 seconds of boost, a harder second stage and 29 km/h more top speed. Close passes refill 40%.',
+          'Hold for 1 s to fire stage two. 8.3 s total, +29 km/h and 40% refill per close pass.',
           { burn: 12, refill: 12, top: 8, boostTop: 8, boostAccel: 8 },
           3,
         ],

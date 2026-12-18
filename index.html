@@ -225,7 +225,7 @@
   }
 </style>
 <link rel="preload" href="redline.glb" as="fetch" crossorigin />
-<link rel="stylesheet" href="race.css?v=7" />
+<link rel="stylesheet" href="race.css?v=11" />
 <canvas id="sky"></canvas>
 <div id="shade"></div>
 <div id="best">
@@ -255,8 +255,12 @@
   KM/H <b id="gear"></b>
   <div id="rpm"><div id="rev"></div></div>
   <div id="bar"><div id="fuel"></div></div>
-  <small>NITRO</small>
+  <small id="nitroLabel">NITRO</small>
   <div id="earned"></div>
+  <div id="goalsHud"></div>
+  <button id="savings" hidden>
+    <span id="pinName"></span><strong id="pinGap"></strong><i id="pinBar"></i>
+  </button>
   <div id="combo" hidden>
     <span id="mult"></span>
     <div id="chain"></div>
@@ -276,7 +280,27 @@
   ›
 </div>
 <div id="summary" hidden></div>
+<dialog id="payouts" aria-labelledby="payoutTitle">
+  <div class="sheetHead">
+    <div>
+      <small>SUNSET EXPRESS　/　5 KM</small>
+      <h2 id="payoutTitle">RACE GOALS</h2>
+    </div>
+    <button id="dismissGoals" aria-label="Close race goals" autofocus>×</button>
+  </div>
+  <button id="payoutTarget" hidden></button>
+  <div id="challenges"></div>
+  <div id="payoutDetail"></div>
+  <div id="payoutTotal"></div>
+</dialog>
 <nav>
+  <button id="goalsBtn" aria-haspopup="dialog">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M7 4h10v5a5 5 0 0 1-10 0zm0 2H3v1q0 5 5 5m9-6h4v1q0 5-5 5m-4 2v5m-4 1h8"
+      /></svg
+    ><span>GOALS</span>
+  </button>
   <button id="raceGarage" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path
@@ -303,7 +327,7 @@
   <button data-key="a">◀︎</button><button data-key="d">▶︎</button
   ><button data-key="s">BRAKE</button><button data-key=" ">NITRO</button>
 </div>
-<link rel="stylesheet" href="garage.css?v=10" />
+<link rel="stylesheet" href="garage.css?v=11" />
 <link rel="stylesheet" href="express.css" />
 <section id="garage" aria-label="Garage" hidden>
   <header id="rail">
@@ -337,10 +361,19 @@
       <div id="carPart">
         <span id="partType"></span><span id="condition"></span>
       </div>
-      <div id="partName"></div>
+      <div id="partHeading">
+        <div id="partName"></div>
+        <button id="pin" hidden></button>
+        <button id="compare" aria-controls="stats" aria-expanded="false">
+          STATS
+        </button>
+      </div>
       <div id="choices" role="group" aria-label="Parts"></div>
       <div id="spec"></div>
       <div id="stats"></div>
+    </div>
+    <div id="account" aria-live="polite">
+      <span id="purchaseKind"></span><span id="receipt"></span>
     </div>
     <div id="actions">
       <button id="demo">
@@ -352,11 +385,7 @@
       <button id="buy"></button>
     </div>
     <button id="skip" hidden>SKIP ANIMATION</button>
-    <div id="rates">
-      Earn 150 CR per 250 m, 100–500 per close pass, 125 per ring and 2,000 at
-      the finish.
-    </div>
   </div>
   <div id="statusText" role="status"></div>
 </section>
-<script type="module" src="game.js?v=10"></script>
+<script type="module" src="game.js?v=11"></script>

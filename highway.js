@@ -1,6 +1,6 @@
 import * as T from './three.js'
 import { fade } from './cycle.js'
-import { amplitude, wavelength } from './drive.js?v=8'
+import { amplitude, wavelength } from './drive.js?v=11'
 
 // Bend road vertices in the same local tangent frame used by the vehicles.
 const meters = { value: 0 }

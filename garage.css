@@ -81,7 +81,7 @@ body[data-state='garage'] #shade {
   --lime: #deff3c;
   --cyan: #62edff;
   --gap: clamp(15px, 2.8vw, 52px);
-  --panel: clamp(355px, 32vw, 468px);
+  --panel: clamp(365px, 32vw, 460px);
   --rail: clamp(62px, 9vh, 86px);
   --action: clamp(43px, 5.55vh, 55px);
   background:
@@ -163,39 +163,9 @@ body[data-state='garage'] #shade {
   padding-left: 24px;
   white-space: nowrap;
 }
-#parts {
-  background: linear-gradient(125deg, #201e39f7, #100e24fa 54%);
-  border: 1px solid #fafbff30;
-  border-radius: 8px;
-  position: absolute;
-  left: var(--gap);
-  width: var(--panel);
-  top: calc(50% + var(--rail) / 2);
-  transform: translateY(-50%);
-  padding: clamp(16px, 2.4vh, 26px);
-  max-height: calc(100% - var(--rail) - 25px);
-  box-shadow: 0 14px 45px #05041658;
-  overflow: auto;
-  scrollbar-width: thin;
-}
 #parts,
 #parts * {
   touch-action: pan-y;
-}
-#tabs {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  border-bottom: 1px solid #ffffff29;
-}
-#tabs button {
-  position: relative;
-  font: clamp(13px, 1.15vw, 16px) r;
-  letter-spacing: 0.025em;
-  height: clamp(51px, 6.9vh, 66px);
-  padding: 0 0 12px;
-  border: 0;
-  background: none;
-  color: #c1bdd8;
 }
 #tabs svg,
 #controls svg {
@@ -205,143 +175,6 @@ body[data-state='garage'] #shade {
   stroke-width: 1.65;
   stroke-linejoin: round;
   stroke-linecap: round;
-}
-#tabs svg {
-  margin: 0 auto 5px;
-  width: 23px;
-  height: 23px;
-}
-#tabs button.active {
-  color: var(--lime);
-}
-#tabs .active:after {
-  content: '';
-  position: absolute;
-  bottom: -1px;
-  left: 4%;
-  width: 92%;
-  height: 3px;
-  background: var(--lime);
-  box-shadow: 0 -2px 11px #deff3c55;
-}
-#tabs button:hover:not(:disabled),
-#choices button:hover:not(:disabled) {
-  color: white;
-  background: #49425f;
-}
-#detail {
-  padding: clamp(14px, 2.3vh, 28px) 0 0;
-}
-#carPart {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font: bold 12px Arial;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
-  color: var(--cyan);
-}
-#condition {
-  font-size: 11px;
-  color: #eee9ff;
-  letter-spacing: 0.1em;
-  background: #8170b447;
-  padding: 4px 7px;
-  border-radius: 2px;
-}
-#partName {
-  text-transform: uppercase;
-  font-size: clamp(35px, 5.15vh, 56px);
-  transform: skew(-7deg);
-  line-height: 1;
-  margin: 6px 0 clamp(12px, 1.95vh, 24px);
-}
-#choices {
-  display: grid;
-  gap: 7px;
-  grid-auto-rows: clamp(42px, 5.9vh, 57px);
-  min-height: calc(3 * clamp(42px, 5.9vh, 57px) + 14px);
-  align-content: start;
-}
-#choices button {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  justify-content: space-between;
-  height: 100%;
-  padding: 0 14px;
-  background: #302b486b;
-  border: 1px solid #eeeaff27;
-  font: clamp(19px, 2.5vh, 26px) r;
-}
-#choices button.selected {
-  background: linear-gradient(100deg, #dfff3c26, #dfff3c08);
-  box-shadow: inset 3px 0 var(--lime);
-  border-color: var(--lime);
-}
-#choices strong {
-  font-weight: normal;
-}
-#choices span {
-  font: 700 12px Arial;
-  color: #ddd9f1;
-}
-#choices .selected span {
-  color: var(--lime);
-}
-#choices.swatches {
-  grid-template-columns: repeat(5, 1fr);
-  grid-template-rows: 1fr;
-  gap: 5px;
-}
-#choices.swatches button {
-  display: flex;
-  flex-direction: column;
-  padding: 5px 4px 12px;
-  height: 100%;
-  gap: 9px;
-  font-size: 15px;
-}
-#choices.swatches .selected {
-  box-shadow: none;
-}
-#choices i {
-  width: 100%;
-  flex: 1;
-  border-radius: 2px;
-  box-shadow: inset 0 1px 0 #ffffffad;
-}
-#choices i:after {
-  content: '';
-  display: block;
-  height: 100%;
-  background: linear-gradient(
-    150deg,
-    #fff8,
-    transparent 47%,
-    #04002730 48%,
-    transparent
-  );
-}
-#choices.swatches strong {
-  white-space: normal;
-}
-#choices.swatches span {
-  font-size: 10px;
-}
-#spec {
-  font: 15px/1.42 Arial;
-  color: #dedcf1;
-  min-height: 3em;
-  margin: clamp(13px, 2vh, 23px) 0 9px;
-}
-#stats {
-  border-top: 1px solid #ffffff1f;
-  color: #c3bfd9;
-  padding: 13px 0 16px;
-  font: 700 12px Arial;
-  letter-spacing: 0.05em;
-  word-spacing: 2px;
 }
 #actions {
   display: grid;
@@ -382,11 +215,6 @@ body[data-state='garage'] #shade {
   border: 1px solid #62edff8c;
   color: var(--cyan);
   background: #242139;
-}
-#rates {
-  font: 13px/1.45 Arial;
-  color: #ada9c5;
-  margin-top: 16px;
 }
 #bench {
   position: absolute;
@@ -563,254 +391,6 @@ body[data-state='garage'] #shade {
     transform: scale(1);
   }
 }
-@media (max-height: 735px), (max-width: 760px) {
-  #garage {
-    --action: 42px;
-  }
-  #parts {
-    padding: 14px;
-  }
-  #partName {
-    font-size: 34px;
-    margin: 4px 0 11px;
-  }
-  #detail {
-    padding-top: 13px;
-  }
-  #spec {
-    font-size: 13px;
-    margin: 12px 0 5px;
-  }
-  #stats {
-    padding: 9px 0 13px;
-  }
-  #rates {
-    display: none;
-  }
-  #choices {
-    grid-auto-rows: 42px;
-    gap: 5px;
-    min-height: 136px;
-  }
-  #tabs button {
-    font-size: 13px;
-    height: 48px;
-    padding-bottom: 8px;
-  }
-  #tabs svg {
-    width: 19px;
-    height: 19px;
-    margin: 0 auto 3px;
-  }
-}
-@media (max-width: 900px) and (orientation: portrait) {
-  #garage {
-    --rail: 56px;
-    --gap: 14px;
-    --action: 44px;
-  }
-  #rail {
-    gap: 12px;
-    font-size: 22px;
-  }
-  #rail #back {
-    height: 34px;
-    font-size: 16px;
-    padding: 0 10px;
-  }
-  #wallet {
-    margin-left: auto;
-    border: 0;
-    padding: 0;
-  }
-  #model,
-  #rates {
-    display: none;
-  }
-  #parts {
-    inset: auto 0 0 0;
-    width: 100%;
-    height: clamp(370px, 46%, 495px);
-    max-height: 58%;
-    transform: none;
-    border-radius: 12px 12px 0 0;
-    padding: 13px 17px 14px;
-  }
-  #tabs button {
-    font-size: 14px;
-    height: 44px;
-    padding-bottom: 7px;
-  }
-  #tabs svg {
-    width: 19px;
-    height: 19px;
-    margin: 0 auto 2px;
-  }
-  #detail {
-    padding-top: 10px;
-  }
-  #carPart {
-    float: right;
-    margin: 4px 0 0;
-    font-size: 10px;
-  }
-  #partType {
-    display: none;
-  }
-  #partName {
-    font-size: 29px;
-    margin: 0 0 10px;
-  }
-  #choices {
-    grid-auto-rows: 40px;
-    min-height: 130px;
-    gap: 5px;
-  }
-  #choices button {
-    font-size: 18px;
-  }
-  #spec {
-    font-size: 13px;
-    margin: 10px 0 6px;
-    min-height: 37px;
-  }
-  #stats {
-    padding: 8px 0 11px;
-    font-size: 10px;
-  }
-  #bench {
-    bottom: calc(var(--floor) + 11px);
-  }
-  #controls {
-    font-size: 10px;
-    gap: 7px;
-  }
-  #controls #overview {
-    font-size: 15px;
-    height: 34px;
-  }
-  #operation {
-    width: 92vw;
-    padding: 10px 12px;
-  }
-  #phase {
-    font-size: 20px;
-  }
-  #stepLabel {
-    font-size: 10px;
-  }
-}
-@media (max-height: 700px) and (orientation: portrait) {
-  #garage {
-    --action: 39px;
-    --rail: 49px;
-  }
-  #parts {
-    height: 345px;
-    padding: 10px 12px;
-  }
-  #stats {
-    display: none;
-  }
-  #spec {
-    font-size: 12px;
-    margin: 8px 0;
-  }
-  #choices {
-    grid-auto-rows: 37px;
-    min-height: 121px;
-  }
-  #tabs button {
-    font-size: 12px;
-  }
-}
-@media (max-height: 570px) and (orientation: landscape),
-  (max-width: 760px) and (orientation: landscape) {
-  #garage {
-    --panel: clamp(245px, 39vw, 338px);
-    --rail: 46px;
-    --gap: 12px;
-    --action: 35px;
-  }
-  #rail {
-    font-size: 21px;
-    gap: 12px;
-  }
-  #rail #back,
-  #controls #overview {
-    height: 30px;
-    font-size: 14px;
-    padding: 0 12px;
-  }
-  #parts {
-    padding: 9px 11px;
-    max-height: calc(100% - var(--rail) - 8px);
-  }
-  #tabs svg,
-  #stats,
-  #rates,
-  #partType {
-    display: none;
-  }
-  #tabs button {
-    font-size: 12px;
-    height: 27px;
-    padding-bottom: 4px;
-  }
-  #detail {
-    padding-top: 7px;
-  }
-  #carPart {
-    float: right;
-  }
-  #partName {
-    font-size: 23px;
-    margin: 0 0 7px;
-  }
-  #choices {
-    grid-auto-rows: 32px;
-    min-height: 104px;
-    gap: 4px;
-  }
-  #choices button {
-    font-size: 17px;
-    padding: 0 8px;
-  }
-  #choices.swatches button {
-    gap: 5px;
-    font-size: 12px;
-  }
-  #choices.swatches span {
-    font-size: 8px;
-  }
-  #spec {
-    font-size: 11px;
-    min-height: 32px;
-    margin: 7px 0 4px;
-  }
-  #actions button,
-  #garage #skip {
-    font-size: 15px;
-  }
-  #bench {
-    bottom: calc(var(--floor) + 7px);
-  }
-  #operation {
-    padding: 7px 10px;
-    width: 47vw;
-  }
-  #track {
-    margin-top: 5px;
-  }
-  #stepLabel,
-  #controls {
-    font-size: 9px;
-    letter-spacing: 0;
-  }
-  #phase {
-    font-size: 17px;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   #garage *,
   #garage *:before,
@@ -876,37 +456,6 @@ body[data-state='garage'] #shade {
 .grade.X {
   --grade: #4dff9a;
 }
-#tabs {
-  grid-template-columns: repeat(5, 1fr);
-}
-#tabs button {
-  height: auto;
-  padding: clamp(6px, 1vh, 10px) 0 clamp(7px, 1.1vh, 11px);
-}
-#tabs svg {
-  width: 20px;
-  height: 20px;
-  margin-bottom: 3px;
-}
-#choices.many {
-  grid-auto-rows: clamp(38px, 4.9vh, 48px);
-  min-height: 0;
-}
-#choices.swatches {
-  grid-template-rows: none;
-  grid-auto-rows: clamp(70px, 9.2vh, 86px);
-}
-#choices.swatches button {
-  gap: 5px;
-  padding-bottom: 7px;
-  font-size: 13px;
-  line-height: 1.05;
-}
-@media (max-height: 820px) {
-  #rates {
-    display: none;
-  }
-}
 #stats .rating {
   display: flex;
   align-items: center;
@@ -927,7 +476,7 @@ body[data-state='garage'] #shade {
 }
 #stats .bar {
   display: grid;
-  grid-template-columns: 76px 1fr 74px;
+  grid-template-columns: 74px 1fr 110px;
   align-items: center;
   gap: 8px;
   height: clamp(14px, 1.95vh, 18px);
@@ -965,33 +514,503 @@ body[data-state='garage'] #shade {
   width: min(var(--now), var(--next));
   background: #e7e3ff;
 }
-@media (max-height: 735px), (max-width: 760px) {
-  #stats .bar {
-    height: 15px;
+/* Only the part list scrolls. The car, wallet, categories and checkout stay in place. */
+#parts {
+  position: absolute;
+  width: var(--panel);
+  left: var(--gap);
+  top: calc(50% + var(--rail) / 2);
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100% - var(--rail) - 28px);
+  background: linear-gradient(125deg, #211f39fa, #100e24fc 60%);
+  border: 1px solid #fafbff30;
+  border-radius: 9px;
+  padding: clamp(14px, 2.1vh, 20px);
+  box-shadow: 0 14px 45px #05041658;
+}
+#tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+#tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-left: clamp(7px, 1vw, 16px);
+  gap: 8px;
+  font: clamp(14px, 1.12vw, 17px) r;
+  height: clamp(35px, 4.9vh, 47px);
+  color: #cfcae3;
+  background: #ffffff07;
+  border: 1px solid #ffffff13;
+}
+#tabs svg {
+  width: 19px;
+  height: 19px;
+}
+#tabs button.active {
+  color: #17132d;
+  background: var(--lime);
+  border-color: var(--lime);
+}
+#choices button:hover:not(:disabled):not(.selected),
+#tabs button:hover:not(:disabled):not(.active) {
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+#detail {
+  padding: clamp(11px, 1.8vh, 18px) 2px 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  scrollbar-color: #675f88 transparent;
+}
+#carPart,
+#partHeading,
+#account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+#carPart,
+#account {
+  font:
+    700 11px/1.4 Arial,
+    sans-serif;
+  letter-spacing: 0.045em;
+  color: #c6bfdd;
+  text-transform: uppercase;
+}
+#condition {
+  color: var(--cyan);
+}
+#compare {
+  display: none;
+}
+#partName {
+  font: clamp(25px, 3.6vh, 37px)/1.2 r;
+  transform: skew(-7deg);
+  text-transform: uppercase;
+  padding-left: 2px;
+}
+#choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: clamp(7px, 1.2vh, 14px) 0;
+  gap: 5px;
+}
+#choices button {
+  height: clamp(44px, 6.1vh, 59px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 0 10px;
+  background: #130f26;
+  border: 1px solid #494461;
+  font: clamp(15px, 1.22vw, 19px)/1 r;
+}
+#choices strong {
+  font-weight: normal;
+}
+#choices span {
+  font:
+    700 10px/1.05 Arial,
+    sans-serif;
+  letter-spacing: 0.05em;
+  color: #b2abc9;
+}
+#choices button.selected {
+  background: linear-gradient(105deg, #393c32, #252539);
+  border-color: var(--lime);
+  color: var(--lime);
+}
+#choices .selected span {
+  color: #fff;
+}
+#choices.swatches {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+#choices.swatches button {
+  align-items: stretch;
+  text-align: center;
+  padding: 4px;
+  height: clamp(56px, 7.7vh, 82px);
+}
+#choices.swatches strong {
+  display: none;
+}
+#choices.swatches span {
+  font-size: 9px;
+  letter-spacing: 0;
+}
+#choices i {
+  flex: 1;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px #ffffff29;
+  position: relative;
+}
+#choices i:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    160deg,
+    transparent 6%,
+    #ffffff8a 30%,
+    transparent 32%,
+    #0003 70%,
+    #fff3
+  );
+}
+#spec {
+  font:
+    14px/1.36 Arial,
+    sans-serif;
+  color: #d8d4e7;
+  min-height: 2.72em;
+  margin-bottom: 12px;
+}
+#stats {
+  font:
+    700 11px Arial,
+    sans-serif;
+  border-top: 1px solid #ffffff1f;
+  padding: 11px 0;
+  color: #c3bfd9;
+}
+#stats .rating {
+  font: 16px r;
+  letter-spacing: 0.04em;
+}
+#stats .bar s {
+  color: #aba5c1;
+  margin-right: 4px;
+}
+#stats .bar.up span {
+  color: var(--lime);
+}
+#stats .bar.down span {
+  color: #ff8898;
+}
+#account {
+  border-top: 1px solid #ffffff29;
+  padding: 11px 0;
+  letter-spacing: 0.01em;
+}
+#receipt {
+  color: #fff;
+}
+#skip {
+  flex-shrink: 0;
+  margin-top: 10px;
+}
+#actions,
+#tabs,
+#account {
+  flex-shrink: 0;
+}
+#actions button,
+#skip {
+  font-size: clamp(16px, 2.2vh, 21px);
+}
+#garage.installing #detail {
+  opacity: 0.72;
+}
+@media (max-height: 760px), (max-width: 900px) {
+  #rail {
+    gap: 14px;
+    font-size: 22px;
   }
-  #stats .rating {
-    margin-bottom: 5px;
+  #garage {
+    --rail: 58px;
+    --gap: 14px;
+    --action: 42px;
+  }
+  #choices button {
+    padding: 0 8px;
+  }
+  #stats {
+    padding: 8px 0;
+  }
+  #account {
+    padding: 8px 0;
+  }
+  #spec {
+    font-size: 13px;
+    margin-bottom: 9px;
   }
 }
-/* Keep the car switcher on phones, in place of the wordmark. */
+@media (max-height: 660px), (max-width: 900px) and (orientation: portrait) {
+  #detail:not(.comparing) #stats,
+  #detail.comparing #choices,
+  #detail.comparing #spec {
+    display: none;
+  }
+  #detail.comparing #stats {
+    margin-top: 7px;
+  }
+  #garage #compare {
+    display: block;
+    color: var(--cyan);
+    height: 29px;
+    padding: 0 13px;
+    font-size: 14px;
+  }
+  #partName {
+    font-size: 22px;
+  }
+}
 @media (max-width: 900px) and (orientation: portrait) {
-  #model {
-    display: flex;
-    margin-left: auto;
-    font-size: 0.8em;
-    gap: 6px;
+  #garage {
+    --rail: calc(55px + env(safe-area-inset-top));
+    --gap: 10px;
+    --action: 44px;
   }
-  #model button {
-    width: 30px;
-    height: 30px;
+  #rail {
+    padding-top: env(safe-area-inset-top);
+    font-size: 19px;
+    gap: 5px;
   }
-  #carName {
-    min-width: 0;
+  #rail #back,
+  #controls #overview {
+    height: 36px;
+    font-size: 15px;
+    padding: 0 9px;
   }
   #wordmark {
     display: none;
   }
+  #model {
+    gap: 5px;
+    font-size: 15px;
+  }
+  #model button {
+    width: 35px;
+    height: 36px;
+  }
+  #carName {
+    min-width: 5em;
+  }
   #wallet {
-    margin-left: 0;
+    margin-left: auto;
+    border: 0;
+    padding: 0;
+  }
+  #parts {
+    inset: auto 0 0 0;
+    width: 100%;
+    height: calc(clamp(418px, 53%, 504px) + env(safe-area-inset-bottom));
+    max-height: 57%;
+    transform: none;
+    border-radius: 12px 12px 0 0;
+    padding: 11px 14px max(10px, env(safe-area-inset-bottom));
+  }
+  #detail {
+    flex: 1;
+    padding-top: 9px;
+  }
+  #carPart {
+    font-size: 10px;
+  }
+  #tabs button {
+    height: clamp(32px, 4vh, 42px);
+    justify-content: center;
+    gap: 6px;
+    padding: 0;
+  }
+  #choices {
+    margin: 6px 0;
+    gap: 4px;
+  }
+  #choices button {
+    height: clamp(40px, 5.1vh, 53px);
+    gap: 3px;
+  }
+  #choices.swatches button {
+    height: clamp(49px, 7.3vh, 70px);
+  }
+  #spec {
+    font-size: 13px;
+    margin: 7px 0;
+    min-height: 0;
+  }
+  #account {
+    padding: 7px 0;
+  }
+  #operation {
+    width: 92vw;
+    padding: 10px 12px;
+  }
+  #phase {
+    font-size: 18px;
+  }
+  #stepLabel {
+    font-size: 10px;
+  }
+  #bench {
+    bottom: calc(var(--floor) + 1.3vh);
+  }
+  #controls {
+    font-size: 10px;
+    gap: 5px;
+  }
+}
+@media (max-width: 380px) {
+  #carClass {
+    display: none;
+  }
+  #rail {
+    font-size: 17px;
+  }
+  #model {
+    font-size: 14px;
+    gap: 3px;
+  }
+  #actions {
+    gap: 6px;
+  }
+  #parts {
+    padding-inline: 10px;
+  }
+  #account {
+    font-size: 10px;
+  }
+}
+@media (orientation: landscape) and (max-height: 570px),
+  (orientation: landscape) and (max-width: 790px) {
+  #garage {
+    --rail: 46px;
+    --gap: max(9px, env(safe-area-inset-left));
+    --panel: clamp(260px, 40vw, 345px);
+    --action: 36px;
+  }
+  #rail {
+    gap: 9px;
+    font-size: 20px;
+    padding-right: max(10px, env(safe-area-inset-right));
+  }
+  #wordmark {
+    display: none;
+  }
+  #rail #back,
+  #controls #overview {
+    padding: 0 12px;
+    height: 31px;
+    font-size: 14px;
+  }
+  #wallet {
+    padding-left: 11px;
+  }
+  #parts {
+    max-height: calc(100% - var(--rail) - 12px);
+    padding: 8px 10px;
+  }
+  #tabs {
+    gap: 3px;
+  }
+  #tabs button {
+    height: 28px;
+    padding: 0;
+    justify-content: center;
+    gap: 4px;
+    font-size: 13px;
+  }
+  #tabs svg {
+    width: 15px;
+    height: 15px;
+  }
+  #detail {
+    padding-top: 5px;
+  }
+  #choices {
+    margin: 5px 0;
+    gap: 3px;
+  }
+  #choices button {
+    height: 35px;
+    gap: 1px;
+    font-size: 14px;
+    padding: 0 5px;
+  }
+  #choices.swatches button {
+    height: 41px;
+  }
+  #choices span {
+    font-size: 9px;
+  }
+  #spec {
+    font-size: 12px;
+  }
+  #actions {
+    gap: 5px;
+  }
+  #actions button {
+    font-size: 14px;
+  }
+  #account {
+    font-size: 10px;
+    padding: 5px 0;
+  }
+  #partName {
+    font-size: 18px;
+  }
+  #carPart {
+    font-size: 9px;
+  }
+  #controls {
+    font-size: 10px;
+    gap: 3px;
+  }
+  #phase {
+    font-size: 16px;
+  }
+  #operation {
+    padding: 9px 12px;
+  }
+  #bench {
+    bottom: max(2vh, env(safe-area-inset-bottom));
+  }
+  #stats .bar {
+    grid-template-columns: 64px 1fr 99px;
+    font-size: 10px;
+  }
+}
+#partName {
+  margin-right: auto;
+}
+#garage #pin {
+  font: 15px r;
+  padding: 0 10px;
+  height: 31px;
+  color: #f7edff;
+  border-color: #716986;
+  background: #252139;
+}
+#garage #pin[aria-pressed='true'],
+#garage #pin:hover {
+  color: var(--lime);
+  border-color: var(--lime);
+  background: #2f3029;
+}
+@media (max-width: 420px), (max-height: 570px) {
+  #garage #pin,
+  #garage #compare {
+    font-size: 13px;
+    padding-inline: 6px;
+    height: 30px;
+  }
+  #partName {
+    font-size: clamp(16px, 5vw, 21px);
+  }
+}
+@media (orientation: landscape) and (max-height: 570px) {
+  #partName {
+    font-size: 18px;
   }
 }

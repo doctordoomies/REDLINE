@@ -15,25 +15,41 @@ From the repository root, run `python3 -m http.server 8000` and open http://loca
 - Press P or Escape to pause. Open Garage to preview and equip parts.
 - On touchscreens, use the on-screen buttons.
 
+## Goals and credits
+
+Open **Goals** before racing or while paused. Select **Payout** after finishing to see the breakdown. Distance pays 150 CR every 250 m, a close pass earns 100–500 CR, a nitro ring earns 125 CR and finishing adds 2,000 CR. Three goals pay once per race.
+
+| Goal | Requirement | Bonus |
+| --- | --- | ---: |
+| Clean line | Drive 1,000 continuous meters without a traffic impact | 600 CR |
+| Ring hunter | Collect four nitro rings | 800 CR |
+| Thread the needle | Reach a 3× close-pass chain | 1,000 CR |
+
+The wallet receives credits as you earn them. Restarting resets goal progress and race earnings while keeping banked credits.
+
 ## Inside the garage
 
 Open **Garage → Engine → Twin turbo** and choose **Test fit** to watch both turbos drop into the bay. Test fits work at zero credits and leave the saved build alone. **Buy & equip** commits the upgrade immediately. You can skip the animation or leave mid-install. Parts you already own are free to refit.
 
-- **Engine** opens the hood. Switching between Twin turbo and Supercharger pulls the installed kit first. Choose Factory to remove it. ECU tunes such as Stage 1 flash without removing hardware.
+Select **Pin** to track one part or car. Tap the tracker during a race or on the Goals or Payout screen to jump back to its garage listing. The tracker shows the remaining cost and never makes a purchase. A purchase clears the matching pin.
+
+The garage uses the same current balance for the wallet, purchase button and final charge. It shows your remaining balance before a purchase and the amount missing if you need more credits. Previews on an unowned car are free. Buying the car charges its stock price, with upgrades sold separately. On compact screens, **Stats** switches between the catalog and a performance comparison.
+
+- **Engine** opens the hood to reveal the M4 inline-six or the M5 V8. Switching between Twin turbo and Supercharger pulls the installed kit first. Choose Factory to remove it. ECU tunes such as Stage 1 flash without removing hardware.
 - **Stance** pulls the front wheel away to show the spring and damper. Track coilovers add the most grip.
-- **Nitro** opens the trunk to reveal the tank rack. Twin-stage fits two tanks.
+- **Nitro** opens the trunk to reveal the tank rack. Twin-stage fits two tanks. Hold boost for a full second to launch stage two. Releasing boost, braking, pausing or hitting traffic resets it.
 - **Aero** separates the lip, ducktail or GT wing from its mounts.
-- **Body** spreads the splitter, skirts, diffuser and hood vents apart. Body kits look the part and also change the car: more downforce, grip and, on the M5, more torque.
-- **Tires** and **Brakes** slide the wheel off its hub. Tire compounds trade grip against launch and wall contact. Upgraded tires carry a colored sidewall stripe. Brake upgrades shorten stopping distance and change caliper colors.
+- **Body** spreads the splitter, skirts, diffuser and hood vents apart. Body kits look the part and also change downforce, grip and, on the M5, torque.
+- **Tires** separates the rubber from the rim. **Brakes** draws out the disc and caliper. Tire compounds trade grip against launch and wall contact. Upgraded tires carry a colored sidewall stripe. Brake upgrades shorten stopping distance and change caliper colors.
 - **Rims** separates the wheel face from the brake. **Paint** sweeps the selected finish across the body. Rims and paint are cosmetic and never change performance.
 
 Drag to rotate. Choose **View car** for the whole car, then **Inspect part** to zoom back in. Select the category again to see its exploded view. **Back** or Escape restores your equipped build. Opening the garage during a race pauses the clock until you resume.
 
 ## Cars and performance index
 
-Use the arrows beside the car name to switch cars. The M4 Coupe is free. The M5 Sedan costs 24,000 CR. It is heavier and slower to turn, but it has more torque, a higher top speed and stronger brakes. Its parts list differs from the M4's: Competition map, Stage 2 turbos, a twin-screw blower, a Competition kit and a CS carbon kit. You can test fit and preview parts on a car before you buy it. Each car keeps its own parts and build.
+Use the arrows beside the car name to switch cars. The M4 Coupe is free. The M5 Sedan costs 24,000 CR. It is heavier and slower to turn, but it has more torque, a higher top speed and stronger brakes. Its parts list includes a Competition map, Stage 2 turbos, a twin-screw blower, a Competition kit and a CS carbon kit. You can test fit and preview parts on a car before you buy it. Each car keeps its own parts and build.
 
-Every build has a performance index (PI) from 100 to 999 and a class: D, C, B, A, S1, S2 or X. The game measures the index by driving the car's physics: 0–100 km/h, boost top speed, a lane swerve at 45 m/s, stopping distance from 100 km/h and nitro time. While you preview a part, the bars show what it gains in lime and what it costs in red. A stock M4 rates C 594, and a fully upgraded M5 rates S2 938.
+Every build has a performance index (PI) from 100 to 999 and a class from D through X. The game measures the index using simulated 0–100 km/h acceleration, boost top speed, a lane swerve at 45 m/s, stopping distance from 100 km/h and nitro time. While you preview a part, the bars show what it gains in lime and what it costs in red. A stock M4 rates C 594, and a fully upgraded M5 rates S2 938.
 
 Progress and personal bests are saved in browser storage for each site separately.
 
