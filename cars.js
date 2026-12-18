@@ -1,4 +1,4 @@
-import { chassis, drive } from './drive.js?v=11'
+import { chassis, drive } from './drive.js?v=12'
 
 // Each car keeps the shared rig (axles, hood and trunk hinges, wing mounts),
 // so every exploded view and install animation works on every body.
