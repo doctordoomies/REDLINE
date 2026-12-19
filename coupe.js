@@ -143,7 +143,7 @@ function enamel(color, glass = false, weave = false) {
  }`,
   })
 }
-export function makeCoupe(part, rimPart) {
+export function makeCoupe(part, rimPart, m4Part) {
   const car = new T.Group(),
     body = new T.Group(),
     wing = new T.Group(),
@@ -163,6 +163,11 @@ export function makeCoupe(part, rimPart) {
     lip = new T.Group(),
     foil = new T.Group()
   const panels = { hood: [], deck: [], fixed: [] }
+  // The original shared shell. The realistic M4 replaces it on the coupe.
+  const legacy = new T.Group(),
+    legacyHood = new T.Group()
+  body.add(legacy)
+  hood.skin.add(legacyHood)
   wing.add(foil)
   deck.skin.add(wing, lip)
   let batch = new Map()
@@ -468,7 +473,7 @@ export function makeCoupe(part, rimPart) {
     for (const side of [-1, 1])
       box(black, 0.589 * side, 0.483, z, 0.098, 0.655, 0.94)
   }
-  flush(body)
+  flush(legacy)
   for (const s of [-1, 1]) {
     tube(
       paint,
@@ -481,7 +486,7 @@ export function makeCoupe(part, rimPart) {
       0.013,
     )
   }
-  flush(hood.skin)
+  flush(legacyHood)
   add(black, part('lip'), 0, 0.998, 2.128)
   flush(lip)
   const duck = new T.Group()
@@ -875,12 +880,47 @@ export function makeCoupe(part, rimPart) {
       stop: [1.418, 1.04],
     },
   }
+  // A plain registration plate, without manufacturer marks.
+  function plate(text, y, z) {
+    const c = document.createElement('canvas')
+    c.width = 512
+    c.height = 128
+    const g = c.getContext('2d')
+    g.fillStyle = '#fdf5e0'
+    g.fillRect(0, 0, 512, 128)
+    g.strokeStyle = '#12122b'
+    g.lineWidth = 6
+    g.strokeRect(6, 6, 500, 116)
+    g.fillStyle = '#12122b'
+    g.font = '900 78px Arial'
+    g.textAlign = 'center'
+    g.fillText(text, 256, 92)
+    const texture = new T.CanvasTexture(c)
+    texture.colorSpace = T.SRGBColorSpace
+    const mesh = new T.Mesh(
+      new T.PlaneGeometry(0.52, 0.12),
+      new T.MeshBasicMaterial({ map: texture }),
+    )
+    mesh.position.set(0, y, z)
+    return mesh
+  }
   const cabins = new T.Group(),
     builtCabins = new Map()
   body.add(cabins)
   function cabin(model, badgeText) {
     const id = model + badgeText
     if (builtCabins.has(id)) return builtCabins.get(id)
+    if (m4Part && model === 'coupe') {
+      const group = new T.Group()
+      const roof = new T.Mesh(m4Part('m4Roof'), black)
+      roof.name = 'roof'
+      group.add(roof)
+      group.add(plate('S7 • ' + badgeText, 0.6, 2.4515))
+      group.visible = false
+      cabins.add(group)
+      builtCabins.set(id, group)
+      return group
+    }
     const m = models[model] ?? models.coupe,
       group = new T.Group()
     add(
@@ -1098,6 +1138,55 @@ export function makeCoupe(part, rimPart) {
   shadow.rotation.x = -Math.PI / 2
   shadow.position.y = 0.017
   car.add(shadow)
+  // The realistic M4 shell from tools/m4.sculta. It keeps the wheels,
+  // aero, kits and garage hardware; only its own hinges differ.
+  const real = new T.Group(),
+    realHood = new T.Group(),
+    legacyPanels = { hood: hood.surface.geometry, deck: deck.surface.geometry },
+    hinges = {
+      legacy: { hood: [0.908, -1.2], deck: [1.006, 1.72] },
+      real: { hood: [0.965, -0.665], deck: [0.99, 1.655] },
+    }
+  real.visible = realHood.visible = false
+  body.add(real)
+  hood.skin.add(realHood)
+  let realPanels = null
+  if (m4Part) {
+    const lens = new T.MeshStandardMaterial({
+      color: 0x10121c,
+      metalness: 0.6,
+      roughness: 0.12,
+    })
+    for (const [name, mat] of [
+      ['m4Body', paint],
+      ['m4Mirror', paint],
+      ['m4Flare', paint],
+      ['m4Glass', glass],
+      ['m4MirrorGlass', glass],
+      ['m4Frame', black],
+      ['m4Sill', black],
+      ['m4Grille', graphite],
+      ['m4Cavity', rubber],
+      ['m4Liner', rubber],
+      ['m4Lens', lens],
+      ['m4Drl', white],
+      ['m4Tail', rear],
+      ['m4TailGlow', red],
+    ])
+      add(mat, m4Part(name))
+    // Shared exhaust and diffuser hardware from the original car.
+    add(graphite, part('tray'))
+    for (let i = -3; i <= 3; i++)
+      add(black, part('fin'), i * 0.105, 0.171, 2.299, 0, i * 0.055)
+    for (const s of [-1, 1])
+      for (const x of [0.46, 0.615]) {
+        add(silver, part('tip'), s * x, 0.232, 2.461)
+        add(graphite, part('sleeve'), s * x, 0.232, 2.461)
+        add(rubber, new T.CircleGeometry(0.061, 32), s * x, 0.232, 2.39)
+      }
+    flush(real)
+    realPanels = { hood: m4Part('m4Hood'), deck: m4Part('m4Deck') }
+  }
   const shown = { cabin: cabin('coupe', 'M4'), kit: 0 }
   shown.cabin.visible = true
   return {
@@ -1131,6 +1220,19 @@ export function makeCoupe(part, rimPart) {
         shown.cabin.visible = false
         shown.cabin = cabin(model, badge)
         shown.cabin.visible = true
+      }
+      const realistic = !!realPanels && model === 'coupe'
+      real.visible = realHood.visible = realistic
+      legacy.visible = legacyHood.visible = !realistic
+      for (const [name, panel] of [
+        ['hood', hood],
+        ['deck', deck],
+      ]) {
+        const shape = realistic ? realPanels[name] : legacyPanels[name]
+        panel.surface.geometry = panel.inside.geometry = shape
+        const [y, z] = hinges[realistic ? 'real' : 'legacy'][name]
+        panel.joint.position.set(0, y, z)
+        panel.skin.position.set(0, -y, -z)
       }
       const fittedKit = look.Body ?? 0
       hood.surface.material = fittedKit >= 3 ? twill : paint

@@ -62,3 +62,16 @@ Download the 1K JPG diffuse and OpenGL normal maps from the asset page into a di
 | asphalt_01_nor_gl_1k.jpg | ff3e4a0fc157cfa014fbcac68e662c38 |
 
 Run `sh tools/pack-road.sh /path/to/maps`. Red and blue store the two slope channels. Green carries the contrast-adjusted diffuse luminance. The shader uses three sampling scales on a single mipmapped texture. A procedural fallback covers browsers that cannot decode WebP.
+
+## Realistic M4 body
+
+The M4 coupe uses a realistic shell in `m4.glb`. The M5 keeps the original shell from `coupe.js`. `tools/m4.mjs` holds the measured stations: bottom, half-width, shoulder, beltline and roof for each station along the car. It interpolates them with monotone cubics, keeps the shoulder and beltline as sharp creases, and writes `tools/m4.sculta`. Edit the generator, not the generated file.
+
+```sh
+node tools/m4.mjs
+sculta eval --strict --scene --out m4.glb tools/m4.sculta
+node --test *.test.mjs
+```
+
+The body keeps the game's wheel centres (x ±0.874, y 0.36, z ±1.48) and is 4.83 m long, 2.10 m wide and 1.40 m tall. The hood and trunk lid are 30 mm skins cut 5 mm inside their openings, so the panel gaps and the engine bay are real. They hinge at (y 0.965, z −0.665) and (y 0.99, z 1.655). Glass, roof, frames, sills and lamps are inlays 1–5 mm proud of the paint, so nothing z-fights. Those inlays are decimated to 40 %; the body is not. The grille, lamps and plate are REDLINE's own design and carry no manufacturer marks. `m4.test.mjs` checks that every part is watertight, that the tyres clear the body on full lock, the hinge lines and the triangle budget.
+
