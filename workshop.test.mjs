@@ -124,7 +124,11 @@ function setup(t, credits = 0) {
   }
   const fields = {},
     $ = (id) => (fields[id] ??= node())
-  const coupe = makeCoupe(asset('redline.glb'), asset('rims.glb'))
+  const coupe = makeCoupe(
+    asset('redline.glb'),
+    asset('rims.glb'),
+    asset('m4.glb'),
+  )
   const base = coupe.body.children.length
   const lens = new T.PerspectiveCamera(36, 1, 0.1, 100)
   const motion = { matches: false }

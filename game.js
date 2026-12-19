@@ -2,7 +2,7 @@ import { Rewards, contracts } from './rewards.js?v=11'
 import { cr } from './economy.js?v=11'
 import { createWorkshop } from './workshop.js?v=11'
 import { powertrain } from './sound.js'
-import { makeCoupe } from './coupe.js?v=11'
+import { makeCoupe } from './coupe.js?v=12'
 import {
   loadAsphalt,
   roadWorld,
@@ -29,12 +29,14 @@ async function loadModel(name, up) {
   if (!response.ok) throw new Error('Could not load ' + name)
   return readParts(await response.arrayBuffer(), up)
 }
-const [part, trafficPart, rimPart, asphalt, workshopPart] = await Promise.all([
+const [part, trafficPart, rimPart, asphalt, workshopPart, m4Part] =
+  await Promise.all([
   loadModel('./redline.glb', 'Z'),
   loadModel('./traffic.glb', 'Y'),
   loadModel('./rims.glb', 'Z'),
   loadAsphalt(),
   loadModel('./workshop.glb', 'Z'),
+  loadModel('./m4.glb', 'Z'),
 ])
 const $ = (id) => document.getElementById(id),
   scene = new T.Scene(),
@@ -99,7 +101,7 @@ function bake(mat = flat) {
   parts = []
   return m
 }
-const coupe = makeCoupe(part, rimPart),
+const coupe = makeCoupe(part, rimPart, m4Part),
   player = coupe.car
 scene.add(player)
 let dynamics = chassis()
