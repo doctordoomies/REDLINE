@@ -2,7 +2,7 @@ import { Rewards, contracts } from './rewards.js?v=11'
 import { cr } from './economy.js?v=11'
 import { createWorkshop } from './workshop.js?v=11'
 import { powertrain } from './sound.js'
-import { makeCoupe } from './coupe.js?v=11'
+import { makeCoupe } from './coupe.js?v=12'
 import {
   loadAsphalt,
   roadWorld,
@@ -793,7 +793,7 @@ function openShop(jump) {
   idleRendered = false
   mode = 'garage'
   document.body.dataset.state = 'garage'
-  coupe.pose(idle, 0, 0)
+  coupe.pose(idle, 0, 0, 0, true)
   $('shade').className = ''
   studio.add(player)
   for (let el of ['menu', 'title', 'best']) $(el).hidden = true

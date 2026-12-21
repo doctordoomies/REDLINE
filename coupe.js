@@ -73,6 +73,7 @@ function enamel(color, glass = false, weave = false) {
       travel: { value: 0 },
       night: { value: 0 },
       daylight: { value: 0 },
+      studio: { value: 1 },
     },
     vertexShader: `
  varying vec3 P,N;
@@ -96,7 +97,7 @@ function enamel(color, glass = false, weave = false) {
  #endif
  uniform vec3 base,prior;
  uniform float sweep;
- uniform float glass,travel,night,daylight;
+ uniform float glass,travel,night,daylight,studio;
  void main(){
    vec3 n=normalize(N),v=normalize(cameraPosition-P);
    vec3 R=reflect(-v,n);
@@ -107,6 +108,20 @@ function enamel(color, glass = false, weave = false) {
    sky=mix(sky,mix(vec3(.92,.96,1.),vec3(.09,.38,.8),smoothstep(0.,.65,y)),daylight);
    sky=mix(sky,vec3(.08,.13,.39),night);
    vec3 env=mix(vec3(.025,.012,.054),sky,belt);
+   // Reflected light cards are evaluated in world space. Street lights
+   // follow distance and the studio has fixed overhead strip lights.
+   vec3 ray=normalize(R+P*.105);
+   vec2 ceiling=ray.xz/max(.08,ray.y);
+   float line=abs(fract(ceiling.x*.92+.5)-.5);
+   float cards=(1.-smoothstep(.022,.055,line))*smoothstep(.18,.54,ray.y)*(1.-smoothstep(.78,1.5,abs(ceiling.y)));
+   float side=abs(ray.y-.21);
+   float wall=(1.-smoothstep(.014,.048,side))*smoothstep(.35,.85,abs(ray.x));
+   vec3 room=mix(vec3(.014,.013,.024),vec3(.25,.29,.38),smoothstep(-.1,.76,ray.y));
+   room+=vec3(1.6,1.83,2.)*(cards+wall);
+   float az=atan(ray.x,ray.z);
+   float posts=sin(az*17.+travel*.25);
+   env*=1.-.72*smoothstep(.25,.92,posts)*(1.-smoothstep(.03,.26,abs(ray.y)));
+   env=mix(env,room,studio);
    float arc=abs(R.x*.68+R.y-.73);
    float strip=1.-smoothstep(.0,.07,arc);
    float key=clamp(.65*n.y+.44*n.x-.19*n.z,0.,1.);
@@ -122,23 +137,27 @@ function enamel(color, glass = false, weave = false) {
    float contrast=1.-smoothstep(.23,.85,length(fwidth(fabric)));
    layer*=1.+contrast*((ply<2.?.48:-.32)-.28*cos(thread*6.283));
    #endif
-   vec3 paint=layer*(.53+key*.78+.36*n.y+.20*n.z)*(.96-.4*night);
-   vec3 result=mix(paint,vec3(.007,.006,.027),glass)+env*(.065+f*.62+.19*glass);
-   result+=vec3(.58,.84,1.)*(strip*(.34+.15*glass)+.38*shine+.11*light*belt);
-   vec3 glint=mix(vec3(.94,.4,.16),vec3(.66,.9,1.),daylight);
-   glint=mix(glint,vec3(.28,.54,1.),night);
-   result+=glint*pow(1.-clamp(abs(y),0.,1.),24.)*.55;
-   // Strip light and passing streetlamp highlights on clear coat.
+   float ao=.35+.65*smoothstep(.12,.8,P.y);
+   float diffuse=.17+.49*key+.27*max(n.y,0.)+.10*max(n.z,0.);
+   vec3 tint=mix(vec3(1.,.87,.79),vec3(.91,.96,1.),daylight);
+   tint=mix(tint,vec3(.46,.54,.86),night);
+   tint=mix(tint,vec3(.95,.96,1.),studio);
+   vec3 coat=layer*diffuse*tint*ao;
+   float fresnel=.046+.68*f;
+   vec3 result=coat*(1.-fresnel)+env*(fresnel+.19*layer);
+   result+=vec3(.8,.91,1.)*(.065*strip+.24*shine+.06*light*belt)*(1.-studio);
+   vec3 glint=mix(vec3(1.,.57,.26),vec3(.71,.89,1.),daylight);
+   glint=mix(glint,vec3(.38,.47,.98),night);
    float lamp=pow(max(0.,cos(travel*.19635+P.z*.36+R.x*4.)),12.);
-   result+=glint*lamp*(.03+.23*night)*max(n.y+.18,0.);
-   result+=vec3(.23,.025,.045)*night*pow(abs(n.x),4.);
-   result*=.52+.48*smoothstep(.13,.69,P.y);
+   result+=glint*lamp*(.04+.28*night)*max(n.y+.18,0.)*(1.-studio);
+   result+=vec3(.32,.018,.006)*night*pow(abs(n.x),5.);
+   if(glass>.5) result=vec3(.009,.016,.026)+env*(.15+f*.68);
    #ifdef CARBON
    result=mix(layer,result,.32);
    #endif
    float seam=abs(sweep-station);
    result+=vec3(.27,.84,1.)*(1.-glass)*(1.-smoothstep(.0,.15,seam))*(.3+.8*(1.-smoothstep(0.,.04,seam)));
-   gl_FragColor=vec4(result,1.);
+   gl_FragColor=vec4(result,glass>.5?min(.985,.8+f*.7+.14*night):1.);
    #include <colorspace_fragment>
  }`,
   })
@@ -180,12 +199,16 @@ export function makeCoupe(part, rimPart) {
     paint = enamel(0xffb509),
     twill = enamel(0x272938, false, true),
     glass = enamel(0x101226, true)
+  glass.transparent = true
+  glass.depthWrite = false
+  paint.side = T.DoubleSide
   const basic = (c) => new T.MeshBasicMaterial({ color: c })
+  const basicBlue = basic(0x147bda)
   const stripe = basic(0xffffff)
   stripe.visible = false
   const red = basic(0xff0b39),
     hot = basic(0xff8a69),
-    rear = basic(0x4d0719),
+    rear = swatch(0x430415, 0.16, 0.18),
     white = basic(0xdcfaff)
   function add(m, g, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
     if (g.index) g = g.toNonIndexed()
@@ -237,18 +260,19 @@ export function makeCoupe(part, rimPart) {
       (z, w, h) => {
         const b = arch(z),
           a = h - b
+        const scallop = 0.04 * Math.exp(-((z / 1.06) ** 2))
         return [
           [w * 0.88, b],
           [w * 0.975, b],
           [w * 0.995, b + 0.056 * a],
-          [w * 0.98, b + 0.28 * a],
-          [w, b + 0.68 * a],
+          [w * 0.993 - scallop, b + 0.245 * a],
+          [w - 0.009, b + 0.66 * a],
           [w, b + 0.82 * a],
-          [w * 0.985, h - 0.065 * a],
+          [w * 0.986, h - 0.064 * a],
           [w * 0.95, h],
           [w * 0.84, h + 0.012],
-          [w * 0.63, h - 0.012],
-          [w * 0.06, h + 0.004],
+          [w * 0.63, h - 0.008],
+          [w * 0.06, h + 0.012],
         ]
       },
       panels,
@@ -270,12 +294,66 @@ export function makeCoupe(part, rimPart) {
     panel.skin.add(panel.surface, panel.inside)
   }
   // Rear valance, deck, diffuser and number plate recess
-  box(paint, 0, 0.566, 2.255, 1.78, 0.457, 0.141)
-  box(black, 0, 0.28, 2.268, 1.71, 0.235, 0.19)
-  box(black, 0, 0.55, 2.329, 0.626, 0.203, 0.02)
+  // Loft the bumper around the corners. Each station is height, half
+  // width, depth and recess for the number plate.
+  function bumper(mat, rows) {
+    const v = [],
+      idx = [],
+      segments = 48
+    rows.forEach(([y, w, z, inset = 0], j) => {
+      for (let i = 0; i <= segments; i++) {
+        const t = (2 * i) / segments - 1,
+          x = t * w
+        const recess = 1 - T.MathUtils.smoothstep(Math.abs(x), 0.275, 0.421)
+        v.push(x, y, z - 0.038 * t * t - 0.167 * t ** 8 - inset * recess)
+        const a = j * (segments + 1) + i
+        if (i && j)
+          idx.push(
+            a - segments - 2,
+            a - segments - 1,
+            a,
+            a - segments - 2,
+            a,
+            a - 1,
+          )
+      }
+    })
+    const g = new T.BufferGeometry()
+    g.setAttribute('position', new T.Float32BufferAttribute(v, 3))
+    g.setIndex(idx)
+    g.computeVertexNormals()
+    add(mat, g)
+  }
+  bumper(paint, [
+    [0.235, 0.929, 2.278],
+    [0.324, 0.95, 2.363],
+    [0.406, 0.966, 2.377],
+    [0.435, 0.97, 2.37, 0.015],
+    [0.48, 0.97, 2.367, 0.061],
+    [0.602, 0.972, 2.365, 0.059],
+    [0.644, 0.974, 2.363, 0.016],
+    [0.664, 0.975, 2.364],
+    [0.687, 0.978, 2.346],
+    [0.692, 0.978, 2.331],
+    [0.699, 0.978, 2.345],
+    [0.765, 0.975, 2.351],
+    [0.871, 0.961, 2.333],
+    [0.916, 0.927, 2.31],
+    [0.934, 0.9, 2.258],
+  ])
+  bumper(black, [
+    [0.119, 0.858, 2.316],
+    [0.17, 0.906, 2.405],
+    [0.21, 0.926, 2.411],
+    [0.314, 0.905, 2.392],
+    [0.35, 0.826, 2.389],
+    [0.37, 0.781, 2.383],
+    [0.385, 0.728, 2.364],
+  ])
+  box(black, 0, 0.53, 2.324, 0.596, 0.203, 0.032)
+  box(graphite, 0, 0.426, 2.359, 0.6, 0.01, 0.015)
   add(graphite, part('tray'))
-  box(black, 0, 0.173, 2.172, 1.76, 0.082, 0.34)
-  box(graphite, 0, 0.422, 2.328, 1.35, 0.017, 0.022)
+  box(black, 0, 0.162, 2.172, 1.76, 0.071, 0.34)
   box(red, 0, 0.289, 2.372, 0.185, 0.052, 0.012)
   for (let row = 0; row < 3; row++)
     for (let j = -3; j <= 3; j++)
@@ -289,7 +367,7 @@ export function makeCoupe(part, rimPart) {
     box(black, s * 0.906, 1.017, -0.797, 0.274, 0.05, 0.08)
     add(
       black,
-      part('mirrorCap'),
+      new T.SphereGeometry(1, 24, 12).scale(0.129, 0.097, 0.06),
       s * 1.073,
       1.045,
       -0.807,
@@ -298,7 +376,7 @@ export function makeCoupe(part, rimPart) {
     )
     add(
       paint,
-      part('mirrorCap').scale(1.015, 1.01, 0.62),
+      new T.SphereGeometry(1, 24, 12).scale(0.126, 0.093, 0.045),
       s * 1.073,
       1.085,
       -0.807,
@@ -319,31 +397,66 @@ export function makeCoupe(part, rimPart) {
         0.074,
       )
 
-    // Sculpted tail light housings and twin hooked LEDs
-    box(
-      black,
-      s * 0.642,
-      0.813,
-      2.293,
-      0.563,
-      0.165,
-      0.087,
-      0,
-      0.038 * s,
-      0.05 * s,
-    )
-    box(
-      rear,
-      s * 0.635,
-      0.818,
-      2.341,
-      0.535,
-      0.131,
-      0.029,
-      0,
-      0.038 * s,
-      0.05 * s,
-    )
+    for (const x of [0.446, 0.747]) {
+      const z = 2.377 - 0.038 * (x / 0.97) ** 2 - 0.167 * (x / 0.97) ** 8
+      add(
+        graphite,
+        new T.CircleGeometry(0.013, 20),
+        s * x,
+        0.469,
+        z - 0.006,
+        0,
+        s * x * 0.14,
+      )
+    }
+    // Contoured lens with a dark perimeter gasket and stepped light guides.
+    const lensProfile = [
+      [0.337, 0.815],
+      [0.384, 0.86],
+      [0.57, 0.87],
+      [0.826, 0.91],
+      [0.924, 0.901],
+      [0.915, 0.809],
+      [0.843, 0.76],
+      [0.665, 0.73],
+      [0.492, 0.752],
+    ]
+    for (const [mat, k, z] of [
+      [black, 1.07, 2.345],
+      [rear, 1, 2.36],
+    ]) {
+      const shape = new T.Shape(
+        lensProfile.map(
+          ([x, y]) =>
+            new T.Vector2(s * (0.63 + (x - 0.63) * k), 0.816 + (y - 0.816) * k),
+        ),
+      )
+      add(
+        mat,
+        new T.ExtrudeGeometry(shape, {
+          depth: 0.012,
+          bevelSegments: 3,
+          bevelThickness: 0.006,
+          bevelSize: 0.005,
+        }),
+        0,
+        0,
+        z,
+      )
+    }
+    for (let j = 0; j < 10; j++)
+      box(
+        rear,
+        s * (0.521 + j * 0.029),
+        0.8 + j * 0.003,
+        0.382 + 2,
+        0.014,
+        0.063,
+        0.003,
+        0,
+        0,
+        -s * 0.4,
+      )
     for (const off of [0, 0.048]) {
       const path = [
         [0.381, 0.832],
@@ -356,20 +469,22 @@ export function makeCoupe(part, rimPart) {
       ]
       tube(
         red,
-        path.map(([x, y]) => [s * x, y - off, 2.37]),
-        0.022,
+        path.map(([x, y]) => [s * x, y - off, 2.39]),
+        0.012,
       )
       tube(
         hot,
-        path.map(([x, y]) => [s * x, y - off + 0.004, 2.39]),
-        0.006,
+        path.map(([x, y]) => [s * x, y - off + 0.002, 2.401]),
+        0.0035,
       )
     }
-    box(black, s * 0.841, 0.48, 2.314, 0.103, 0.206, 0.052, 0, 0, -0.29 * s)
-    box(red, s * 0.841, 0.48, 2.346, 0.021, 0.166, 0.018, 0, 0, -0.29 * s)
+    box(black, s * 0.826, 0.507, 2.289, 0.081, 0.194, 0.028, 0, 0.46 * s, 0)
+    box(red, s * 0.834, 0.507, 2.305, 0.016, 0.162, 0.009, 0, 0.46 * s, 0)
     for (let h = 0; h < 4; h++)
       box(rubber, s * 0.742, 0.42 + h * 0.026, 2.333, 0.07, 0.011, 0.016)
     for (let x of [0.46, 0.615]) {
+      add(steel, new T.TorusGeometry(0.07, 0.004, 6, 40), s * x, 0.232, 2.468)
+      add(black, new T.CircleGeometry(0.06, 36), s * x, 0.232, 2.427)
       add(silver, part('tip'), s * x, 0.232, 2.461)
       add(graphite, part('sleeve'), s * x, 0.232, 2.461)
       add(rubber, new T.CircleGeometry(0.061, 32), s * x, 0.232, 2.39)
@@ -408,22 +523,29 @@ export function makeCoupe(part, rimPart) {
     box(graphite, s * 0.955, 0.192, 0, 0.142, 0.038, 2.035)
     box(paint, s * 0.993, 0.215, 0, 0.025, 0.035, 2.045)
     const side = s === 1 ? 0 : Math.PI
-    add(graphite, part('surround'), 0, 0, -2.324, 0, side)
-    add(rubber, part('insert'), 0, 0, -2.304, 0, side)
     add(rubber, part('duct'), 0, 0, -2.293, 0, side)
-    for (let j = 0; j < 7; j++) {
-      const row = 0.284 + 0.058 * j
-      box(graphite, s * 0.199, row, -2.334, 0.314 - 0.003 * j, 0.018, 0.026)
-      box(
-        steel,
-        s * 0.194,
-        row + 0.007,
-        -2.348,
-        0.293 - 0.004 * j,
-        0.006,
-        0.005,
-      )
-    }
+    // Lower intake surrounds follow the bumper corner.
+    tube(
+      paint,
+      [
+        [s * 0.45, 0.451, -2.305],
+        [s * 0.649, 0.47, -2.31],
+        [s * 0.861, 0.495, -2.295],
+        [s * 0.922, 0.391, -2.233],
+        [s * 0.961, 0.283, -2.107],
+      ],
+      0.024,
+    )
+    tube(
+      carbon,
+      [
+        [s * 0.353, 0.156, -2.373],
+        [s * 0.746, 0.154, -2.369],
+        [s * 0.904, 0.163, -2.325],
+        [s * 0.956, 0.172, -2.182],
+      ],
+      0.022,
+    )
     for (let j = 0; j < 3; j++)
       box(
         graphite,
@@ -449,6 +571,27 @@ export function makeCoupe(part, rimPart) {
     )
     for (let x of [0.552, 0.733]) {
       const y = 0.547 + (x - 0.552) * 0.14
+      add(
+        steel,
+        new T.TorusGeometry(0.034, 0.005, 6, 32),
+        s * (x + 0.029),
+        y + 0.057,
+        -2.326,
+      )
+      add(
+        gloss,
+        new T.SphereGeometry(0.03, 16, 10).scale(1, 1, 0.4),
+        s * (x + 0.029),
+        y + 0.057,
+        -2.325,
+      )
+      add(
+        white,
+        new T.SphereGeometry(0.009, 10, 6),
+        s * (x + 0.02),
+        y + 0.065,
+        -2.333,
+      )
       tube(
         white,
         [
@@ -469,6 +612,115 @@ export function makeCoupe(part, rimPart) {
       box(black, 0.589 * side, 0.483, z, 0.098, 0.655, 0.94)
   }
   flush(body)
+  // Separate front fascias share the same hood and crash structure.
+  const tall = new T.Group(),
+    wideGrille = new T.Group()
+  body.add(tall, wideGrille)
+  wideGrille.visible = false
+  for (const s of [-1, 1]) {
+    const side = s === 1 ? 0 : Math.PI
+    add(graphite, part('surround'), 0, 0, -2.324, 0, side)
+    add(rubber, part('insert'), 0, 0, -2.304, 0, side)
+    for (let j = 0; j < 7; j++) {
+      const row = 0.284 + 0.058 * j
+      box(graphite, s * 0.199, row, -2.334, 0.314 - 0.003 * j, 0.018, 0.026)
+      box(
+        steel,
+        s * 0.194,
+        row + 0.007,
+        -2.348,
+        0.293 - 0.004 * j,
+        0.006,
+        0.005,
+      )
+    }
+  }
+  flush(tall)
+  function aperture(points, mat, z, depth) {
+    const shape = new T.Shape(points.map(([x, y]) => new T.Vector2(x, y)))
+    add(
+      mat,
+      new T.ExtrudeGeometry(shape, {
+        depth,
+        bevelSize: 0.007,
+        bevelThickness: 0.005,
+        bevelSegments: 3,
+      }),
+      0,
+      0,
+      z,
+    )
+  }
+  for (const side of [-1, 1]) {
+    const path = [
+      [0.024, 0.672],
+      [0.354, 0.662],
+      [0.428, 0.619],
+      [0.396, 0.494],
+      [0.329, 0.465],
+      [0.047, 0.47],
+      [0.019, 0.508],
+    ]
+    aperture(
+      path.map(([x, y]) => [side * x, y]),
+      steel,
+      -2.32,
+      0.052,
+    )
+    aperture(
+      path.map(([x, y]) => [
+        side * (0.21 + (x - 0.21) * 0.92),
+        0.56 + (y - 0.56) * 0.87,
+      ]),
+      rubber,
+      -2.329,
+      0.018,
+    )
+    for (let i = 0; i < 8; i++) {
+      const x = 0.061 + i * 0.044
+      for (const offset of [-0.006, 0.006])
+        box(
+          graphite,
+          side * (x + offset),
+          0.565,
+          -2.338,
+          0.007,
+          i === 7 ? 0.131 : 0.153,
+          0.018,
+          0,
+          0.16 * side,
+          -0.06 * side,
+        )
+    }
+  }
+  aperture(
+    [
+      [-0.406, 0.204],
+      [-0.343, 0.368],
+      [0.343, 0.368],
+      [0.406, 0.204],
+    ],
+    black,
+    -2.316,
+    0.055,
+  )
+  for (let i = -9; i <= 9; i++)
+    box(graphite, i * 0.035, 0.28, -2.325, 0.006, 0.134, 0.009)
+  box(paint, 0, 0.417, -2.296, 0.867, 0.068, 0.058)
+  flush(wideGrille)
+  // Hood roundel follows the hinge through engine installs.
+  for (let i = 0; i < 4; i++)
+    add(
+      i % 2 ? white : basicBlue,
+      new T.CircleGeometry(0.034, 12, (i * Math.PI) / 2, Math.PI / 2),
+      0,
+      0.804,
+      -2.213,
+      -1.21,
+    )
+  add(black, new T.TorusGeometry(0.041, 0.008, 8, 32), 0, 0.804, -2.213, -1.21)
+  add(silver, new T.TorusGeometry(0.05, 0.002, 6, 32), 0, 0.804, -2.213, -1.21)
+
   for (const s of [-1, 1]) {
     tube(
       paint,
@@ -512,6 +764,33 @@ export function makeCoupe(part, rimPart) {
   flush(axle)
   axle.children[0].name = 'caliper'
   wheelPart('tire', rubber)
+  // Circumferential tread channels and shoulder cuts share a batch.
+  for (const x of [-0.078, -0.025, 0.025, 0.078])
+    add(
+      black,
+      new T.TorusGeometry(0.355, 0.004, 5, 64),
+      x,
+      0,
+      0,
+      0,
+      Math.PI / 2,
+    )
+  for (let i = 0; i < 60; i++) {
+    const a = (i * Math.PI) / 30
+    for (const side of [-1, 1])
+      box(
+        black,
+        side * 0.086,
+        0.356 * Math.cos(a),
+        0.356 * Math.sin(a),
+        0.069,
+        0.003,
+        0.005,
+        a,
+        0,
+        0,
+      )
+  }
   // Two raised sidewall ribs and the stepped brake disc share existing batches.
   for (const radius of [0.286, 0.313]) {
     add(
@@ -896,11 +1175,63 @@ export function makeCoupe(part, rimPart) {
       ]),
     )
     const [roofY, roofZ, roofLength, roofTilt] = m.roof
-    const roof = new T.Mesh(new T.BoxGeometry(1.17, 0.024, roofLength), black)
+    // Crown the roof across its width and blend the front and rear headers.
+    const roofShape = new T.BoxGeometry(1.23, 0.022, roofLength, 22, 1, 12)
+    const pos = roofShape.attributes.position
+    for (let i = 0; i < pos.count; i++) {
+      const u = pos.getX(i) / 0.615,
+        v = (pos.getZ(i) * 2) / roofLength
+      pos.setY(i, pos.getY(i) + 0.012 - 0.026 * u * u - 0.014 * v ** 4)
+    }
+    roofShape.computeVertexNormals()
+    const roof = new T.Mesh(roofShape, black)
     roof.position.set(0, roofY, roofZ)
     roof.rotation.x = roofTilt
     roof.name = 'roof'
     group.add(roof)
+    // Seat silhouettes, dash and parcel shelf behind the tinted glass.
+    box(black, 0, 0.938, 0.03, 1.423, 0.03, 1.22, -0.023)
+    box(black, 0, 0.969, 0.789, 1.464, 0.031, 0.485, -0.024)
+    box(black, 0, 0.937, -0.776, 1.49, 0.102, 0.336, -0.12)
+    box(black, 0, 0.988, 1.146, 1.41, 0.061, 0.36)
+    add(
+      graphite,
+      new T.TorusGeometry(0.14, 0.015, 8, 36),
+      -0.371,
+      1.02,
+      -0.517,
+      -0.37,
+    )
+    for (const side of [-1, 1]) {
+      const seat = side * 0.361
+      for (const [z, h] of [
+        [0.36, 1.202],
+        [0.988, 1.136],
+      ]) {
+        add(
+          black,
+          new T.SphereGeometry(1, 16, 10).scale(0.216, 0.251, 0.082),
+          seat,
+          h - 0.2,
+          z,
+          0.17,
+        )
+        add(
+          graphite,
+          new T.SphereGeometry(1, 16, 10).scale(0.123, 0.094, 0.072),
+          seat,
+          h,
+          z + 0.031,
+        )
+        for (const j of [-1, 1])
+          box(steel, seat + j * 0.055, h - 0.086, z + 0.021, 0.011, 0.08, 0.012)
+      }
+      tube(
+        gloss,
+        m.rows.map(([z, w, b]) => [side * w, b + 0.019, z]),
+        0.014,
+      )
+    }
     box(red, 0, m.stop[0], m.stop[1], 0.63, 0.018, 0.027)
     for (const s of [-1, 1]) {
       tube(
@@ -908,10 +1239,42 @@ export function makeCoupe(part, rimPart) {
         m.rail.map(([x, y, z]) => [x * s, y, z]),
         0.039,
       )
+      // A continuous sail panel joins the roof rail, quarter glass and shoulder.
+      const vertices = [],
+        indices = []
+      const rail = new T.CatmullRomCurve3(
+        m.rail.slice(-3).map(([x, y, z]) => new T.Vector3(s * x, y, z)),
+      )
+      const sail = new T.CatmullRomCurve3(
+        m.sail.map(([x, y, z]) => new T.Vector3(s * x, y, z)),
+      )
+      for (let j = 0; j <= 18; j++) {
+        const t = j / 18,
+          a = rail.getPoint(t),
+          b = sail.getPoint(t)
+        b.x += s * 0.035
+        b.y -= 0.035 * t
+        for (let k = 0; k <= 6; k++) {
+          const u = k / 6,
+            pt = a.clone().lerp(b, u)
+          pt.x += s * 0.033 * Math.sin(Math.PI * u)
+          vertices.push(pt.x, pt.y, pt.z)
+          const n = j * 7 + k
+          if (j && k) indices.push(n - 8, n - 7, n, n - 8, n, n - 1)
+        }
+      }
+      const quarter = new T.BufferGeometry()
+      quarter.setAttribute(
+        'position',
+        new T.Float32BufferAttribute(vertices, 3),
+      )
+      quarter.setIndex(s < 0 ? indices.reverse() : indices)
+      quarter.computeVertexNormals()
+      add(paint, quarter)
       tube(
         paint,
-        m.sail.map(([x, y, z]) => [x * s, y, z]),
-        m.sailWidth,
+        m.sail.map(([x, y, z]) => [(x + 0.017) * s, y, z]),
+        0.036,
       )
       for (const [x, y, z] of m.pillars)
         box(black, s * x, y, z, 0.032, 0.455, 0.093, 0.11, 0, s * 0.14)
@@ -964,11 +1327,12 @@ export function makeCoupe(part, rimPart) {
     })
     const texture = new T.CanvasTexture(c)
     texture.colorSpace = T.SRGBColorSpace
+    texture.anisotropy = 4
     const badge = new T.Mesh(
       new T.PlaneGeometry(2, 0.667),
       new T.MeshBasicMaterial({ map: texture, transparent: true }),
     )
-    badge.position.set(0, 0.617, 2.362)
+    badge.position.set(0, 0.617, 2.371)
     group.add(badge)
     group.visible = false
     cabins.add(group)
@@ -1087,6 +1451,15 @@ export function makeCoupe(part, rimPart) {
       sc.fillStyle = patch
       sc.fillRect(x - 10, y - 10, 20, 20)
     }
+  // A second, denser contact patch under the engine and rear axle.
+  for (let y of [37, 64, 91]) {
+    const pad = sc.createRadialGradient(64, y, 8, 64, y, 41)
+    pad.addColorStop(0, '#03020aff')
+    pad.addColorStop(0.67, '#03020acc')
+    pad.addColorStop(1, '#03020a00')
+    sc.fillStyle = pad
+    sc.fillRect(0, 0, 128, 128)
+  }
   const shadow = new T.Mesh(
     new T.PlaneGeometry(3.82, 6.9),
     new T.MeshBasicMaterial({
@@ -1127,6 +1500,8 @@ export function makeCoupe(part, rimPart) {
       body.position.y = build.height
       const model = build.model ?? 'coupe',
         badge = build.badge ?? 'M4'
+      tall.visible = model === 'coupe'
+      wideGrille.visible = !tall.visible
       if (shown.cabin !== cabin(model, badge)) {
         shown.cabin.visible = false
         shown.cabin = cabin(model, badge)
@@ -1160,7 +1535,7 @@ export function makeCoupe(part, rimPart) {
         fitted = style
       }
     },
-    pose(state, travel, night, daylight = 0) {
+    pose(state, travel, night, daylight = 0, studio = false) {
       for (let { mount, rim } of wheels) {
         rim.rotation.x = state.spin
         if (mount.position.z < 0) mount.rotation.y = -state.wheel * 0.218
@@ -1168,6 +1543,7 @@ export function makeCoupe(part, rimPart) {
       body.rotation.z = state.roll
       body.rotation.x = state.pitch
       for (let mat of [paint, glass, twill]) {
+        mat.uniforms.studio.value = Number(studio)
         mat.uniforms.travel.value = travel
         mat.uniforms.night.value = night
         mat.uniforms.daylight.value = daylight
