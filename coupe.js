@@ -5,10 +5,34 @@ import { mergeGeometries } from './utils.js'
 function loft(rows, profile, panels) {
   const vertices = [],
     faces = []
+  // Use the same subdivision at each longitudinal station. Keeping the
+  // boundary samples exact allows the hood and boot to move independently.
+  const steps = panels ? 5 : 4
   let count
   rows.forEach((row, r) => {
     const side = profile(...row)
-    const ring = [...side.map(([x, y]) => [-x, y]), ...side.slice().reverse()]
+    const knots = [...side.map(([x, y]) => [-x, y]), ...side.slice().reverse()]
+    const ring = []
+    const spline = new T.CatmullRomCurve3(
+      knots.map(([x, y]) => new T.Vector3(x, y, 0)),
+    )
+    const last = knots.length - 1
+    for (let k = 0; k <= last * steps; k++) {
+      const point = spline.getPoint(k / (last * steps))
+      const x = Math.abs(point.x)
+      if (panels && k >= 8 * steps && k <= 13 * steps && row[0] <= -1.2) {
+        // Two pressed hood ridges flank a broad central power dome.
+        const z = row[0],
+          u = (z + 2.28) / 1.08
+        const d = x - (0.33 + 0.2 * u)
+        point.y +=
+          Math.sin(Math.PI * u) ** 2 *
+          (0.037 * Math.exp(-((x / 0.34) ** 4)) +
+            0.036 * Math.exp(-((d / 0.049) ** 2)) -
+            0.016 * Math.exp(-(((d - 0.074) / 0.057) ** 2)))
+      }
+      ring.push([point.x, point.y])
+    }
     count = ring.length
     const start = r * count
     ring.forEach(([x, y], i) => {
@@ -19,7 +43,7 @@ function loft(rows, profile, panels) {
         const strip = [a - count, b, b - count, a - count, a, b]
         faces.push(...strip)
         if (panels) {
-          const top = i >= 8 && i < 13
+          const top = i >= 8 * steps && i < 13 * steps
           const key =
             top && row[0] <= -1.2
               ? 'hood'
@@ -66,6 +90,7 @@ function enamel(color, glass = false, weave = false) {
   return new T.ShaderMaterial({
     defines: weave ? { CARBON: 1 } : {},
     uniforms: {
+      workshopMap: { value: null },
       base: { value: new T.Color(color) },
       prior: { value: new T.Color(color) },
       sweep: { value: 4 },
@@ -95,13 +120,15 @@ function enamel(color, glass = false, weave = false) {
  #ifdef CARBON
  varying vec2 fabric;
  #endif
+ uniform samplerCube workshopMap;
  uniform vec3 base,prior;
  uniform float sweep;
  uniform float glass,travel,night,daylight,studio;
  void main(){
-   vec3 n=normalize(N),v=normalize(cameraPosition-P);
+   vec3 n=normalize(gl_FrontFacing ? N : -N),v=normalize(cameraPosition-P);
    vec3 R=reflect(-v,n);
-   float f=pow(1.-max(0.,dot(v,n)),3.);
+   float facing=clamp(dot(v,n),0.,1.);
+   float f=pow(1.-facing,5.);
    float y=R.y+.02*sin(R.x*28.+R.z*5.);
    float belt=smoothstep(-.07,.035,y);
    vec3 sky=mix(vec3(1.,.38,.14),vec3(.22,.18,.56),smoothstep(0.,.65,y));
@@ -121,7 +148,18 @@ function enamel(color, glass = false, weave = false) {
    float az=atan(ray.x,ray.z);
    float posts=sin(az*17.+travel*.25);
    env*=1.-.72*smoothstep(.25,.92,posts)*(1.-smoothstep(.03,.26,abs(ray.y)));
-   env=mix(env,room,studio);
+   if(studio>.5){
+     // Box projection keeps the captured walls fixed as the camera orbits.
+     vec3 wallHit=(mix(vec3(-6.,-.06,-5.8),vec3(6.,5.,6.),step(vec3(0.),R))-P)
+                  / (R+vec3(.000001));
+     float t=min(wallHit.x,min(wallHit.y,wallHit.z));
+     vec3 probe=P+max(0.,t)*R-vec3(0.,1.,0.);
+     vec3 reflected=textureCube(workshopMap,probe,.65).rgb;
+     float softbox=1.-smoothstep(.08,.36,abs(ray.y-.56));
+     float rim=1.-smoothstep(.012,.055,abs(ray.y+.086));
+     env=reflected*.78+room*.58+vec3(.44,.49,.56)*softbox
+        +vec3(.38,.36,.32)*rim;
+   }
    float arc=abs(R.x*.68+R.y-.73);
    float strip=1.-smoothstep(.0,.07,arc);
    float key=clamp(.65*n.y+.44*n.x-.19*n.z,0.,1.);
@@ -143,21 +181,26 @@ function enamel(color, glass = false, weave = false) {
    tint=mix(tint,vec3(.46,.54,.86),night);
    tint=mix(tint,vec3(.95,.96,1.),studio);
    vec3 coat=layer*diffuse*tint*ao;
-   float fresnel=.046+.68*f;
-   vec3 result=coat*(1.-fresnel)+env*(fresnel+.19*layer);
+   float fresnel=.044+.91*f;
+   // Tinted metallic base below a neutral dielectric clear coat.
+   float grazing=pow(1.-facing,2.);
+   coat*=.82+.26*facing;
+   coat+=layer*(.23*shine+.12*grazing+.09*key*key);
+   coat*=mix(vec3(1.),vec3(.86,.90,1.),grazing);
+   vec3 result=coat*(1.-fresnel)+env*(fresnel+(.28+.15*grazing)*layer);
    result+=vec3(.8,.91,1.)*(.065*strip+.24*shine+.06*light*belt)*(1.-studio);
    vec3 glint=mix(vec3(1.,.57,.26),vec3(.71,.89,1.),daylight);
    glint=mix(glint,vec3(.38,.47,.98),night);
    float lamp=pow(max(0.,cos(travel*.19635+P.z*.36+R.x*4.)),12.);
    result+=glint*lamp*(.04+.28*night)*max(n.y+.18,0.)*(1.-studio);
    result+=vec3(.32,.018,.006)*night*pow(abs(n.x),5.);
-   if(glass>.5) result=vec3(.009,.016,.026)+env*(.15+f*.68);
+   if(glass>.5) result=vec3(.009,.016,.026)+env*(.095+f*.80+.09*grazing);
    #ifdef CARBON
    result=mix(layer,result,.32);
    #endif
    float seam=abs(sweep-station);
    result+=vec3(.27,.84,1.)*(1.-glass)*(1.-smoothstep(.0,.15,seam))*(.3+.8*(1.-smoothstep(0.,.04,seam)));
-   gl_FragColor=vec4(result,glass>.5?min(.985,.8+f*.7+.14*night):1.);
+   gl_FragColor=vec4(result,glass>.5?min(.985,.57+grazing*.65+.2*night):1.);
    #include <colorspace_fragment>
  }`,
   })
@@ -363,7 +406,21 @@ export function makeCoupe(part, rimPart) {
   for (let s of [-1, 1]) {
     box(black, s * 0.948, 0.149, 0, 0.132, 0.082, 2.1)
     box(black, s * 0.977, 0.673, -0.846, 0.037, 0.163, 0.076, 0.21)
-    box(black, s * 0.981, 0.823, 0.71, 0.028, 0.033, 0.179)
+    add(
+      gloss,
+      new T.SphereGeometry(1, 20, 10).scale(0.013, 0.029, 0.102),
+      s * 0.976,
+      0.823,
+      0.71,
+    )
+    add(
+      paint,
+      new T.SphereGeometry(1, 20, 10).scale(0.018, 0.016, 0.091),
+      s * 0.989,
+      0.828,
+      0.71,
+    )
+    box(silver, s * 1.006, 0.828, 0.767, 0.003, 0.006, 0.018)
     box(black, s * 0.906, 1.017, -0.797, 0.274, 0.05, 0.08)
     add(
       black,
@@ -383,7 +440,38 @@ export function makeCoupe(part, rimPart) {
       -Math.PI / 2,
       s * 0.31,
     )
-    box(glass, s * 1.055, 1.052, -0.711, 0.169, 0.06, 0.01, 0, s * 0.31)
+    add(
+      silver,
+      new T.SphereGeometry(1, 24, 12).scale(0.102, 0.039, 0.009),
+      s * 1.069,
+      1.052,
+      -0.717,
+      0,
+      s * 0.31,
+    )
+    tube(
+      white,
+      [
+        [s * 0.993, 1.052, -0.875],
+        [s * 1.102, 1.05, -0.905],
+        [s * 1.181, 1.049, -0.858],
+      ],
+      0.003,
+    )
+    // Rolled arch lips track the tire opening, including the flare at the crown.
+    for (const axle of [-1.48, 1.48]) {
+      const lipPoints = []
+      for (let j = 0; j <= 32; j++) {
+        const a = (Math.PI * j) / 32,
+          z = axle + 0.427 * Math.cos(a)
+        const width =
+          0.958 +
+          0.06 * Math.exp(-(((Math.abs(z) - 1.47) / 0.58) ** 2)) -
+          0.37 * Math.max(0, -z - 1.78) ** 2
+        lipPoints.push([s * width * 0.983, 0.36 + 0.427 * Math.sin(a), z])
+      }
+      tube(rubber, lipPoints, 0.012)
+    }
     // The side vent sits flush with the curved shell.
     for (let j = 0; j < 3; j++)
       box(
@@ -608,8 +696,21 @@ export function makeCoupe(part, rimPart) {
   // Recessed liners stop light and the opposite brake assembly showing
   // through the axle opening, even at full lift and lock.
   for (const z of [-1.48, 1.48]) {
-    for (const side of [-1, 1])
+    for (const side of [-1, 1]) {
+      const liner = new T.CylinderGeometry(
+        0.418,
+        0.418,
+        0.333,
+        48,
+        1,
+        true,
+        -Math.PI / 2,
+        Math.PI,
+      )
+      liner.rotateY(Math.PI / 2).scale(1, -1, 1)
+      add(rubber, liner, side * 0.811, 0.36, z, 0, 0, Math.PI / 2)
       box(black, 0.589 * side, 0.483, z, 0.098, 0.655, 0.94)
+    }
   }
   flush(body)
   // Separate front fascias share the same hood and crash structure.
@@ -721,16 +822,14 @@ export function makeCoupe(part, rimPart) {
   add(black, new T.TorusGeometry(0.041, 0.008, 8, 32), 0, 0.804, -2.213, -1.21)
   add(silver, new T.TorusGeometry(0.05, 0.002, 6, 32), 0, 0.804, -2.213, -1.21)
 
-  for (const s of [-1, 1]) {
+  // A narrow rubber reveal follows the actual moving panel perimeter.
+  for (const sign of [-1, 1]) {
     tube(
-      paint,
-      [
-        [0.342 * s, 0.777, -2.263],
-        [0.389 * s, 0.871, -1.943],
-        [0.456 * s, 0.915, -1.54],
-        [0.528 * s, 0.906, -1.231],
-      ],
-      0.013,
+      rubber,
+      sections
+        .filter(([z]) => z <= -1.2)
+        .map(([z, w, h]) => [sign * w * 0.84, h + 0.012, z]),
+      0.0038,
     )
   }
   flush(hood.skin)
@@ -816,6 +915,43 @@ export function makeCoupe(part, rimPart) {
   const tread = new T.Group()
   tread.name = 'tread'
   flush(tread)
+  // A shared annular decal travels with the rubber during tire swaps.
+  const stamp = document.createElement('canvas')
+  stamp.width = stamp.height = 1024
+  const ink = stamp.getContext('2d')
+  ink.translate(512, 512)
+  ink.textAlign = 'center'
+  ink.font = 'bold 23px Arial'
+  for (const [q, label] of [
+    'REDLINE   SPORT',
+    'RADIAL  XL',
+    '275 / 35   R19',
+    'ROTATION  ➜',
+  ].entries()) {
+    for (let i = 0; i < label.length; i++) {
+      ink.save()
+      ink.rotate((q * Math.PI) / 2 + (i - (label.length - 1) / 2) * 0.048)
+      ink.fillStyle = '#090911'
+      ink.fillText(label[i], 1, -461)
+      ink.fillStyle = '#494954'
+      ink.fillText(label[i], 0, -463)
+      ink.restore()
+    }
+  }
+  const relief = new T.CanvasTexture(stamp)
+  relief.colorSpace = T.SRGBColorSpace
+  const lettering = new T.Mesh(
+    new T.RingGeometry(0.314, 0.344, 80),
+    new T.MeshBasicMaterial({
+      map: relief,
+      transparent: true,
+      depthWrite: false,
+    }),
+  )
+  lettering.rotation.y = Math.PI / 2
+  lettering.position.x = 0.138
+  lettering.name = 'sidewall'
+  tread.add(lettering)
   wheel.add(tread)
   const brake = new T.Group()
   brake.name = 'brake'
@@ -1033,6 +1169,7 @@ export function makeCoupe(part, rimPart) {
         detail: s === 1 && z < 0 ? detail : null,
         bridge: s === 1 && z < 0 ? bridge : null,
         caliper: mount.getObjectByName('caliper'),
+        lettering: rim.getObjectByName('sidewall'),
         tread: rim.getObjectByName('tread'),
         side: s,
         z,
@@ -1063,9 +1200,9 @@ export function makeCoupe(part, rimPart) {
         [0.86, 1.012, 1.649],
       ],
       sail: [
-        [0.743, 1.373, 0.735],
-        [0.777, 1.24, 1.01],
-        [0.84, 0.989, 1.41],
+        [0.743, 1.373, 0.69],
+        [0.784, 1.24, 0.887],
+        [0.84, 0.989, 1.18],
       ],
       sailWidth: 0.068,
       pillars: [[0.777, 1.166, 0.17]],
@@ -1174,6 +1311,43 @@ export function makeCoupe(part, rimPart) {
         [w * 0.07, h + 0.021],
       ]),
     )
+    // Blades and articulated arms follow the lower edge of the windscreen.
+    for (const offset of [-0.34, 0.34]) {
+      tube(
+        rubber,
+        [
+          [offset - 0.295, 0.963, -1.102],
+          [offset, 0.982, -1.09],
+          [offset + 0.296, 0.984, -1.066],
+        ],
+        0.008,
+      )
+      tube(
+        black,
+        [
+          [offset + 0.19, 0.93, -1.15],
+          [offset + 0.084, 0.967, -1.111],
+          [offset, 0.985, -1.09],
+        ],
+        0.006,
+      )
+    }
+    // Interpolate along the glazing between stations for the rear heater.
+    const back = m.rows.slice(-3)
+    for (let j = 1; j < 12; j++) {
+      const [a, b] = j < 9 ? back : back.slice(1)
+      const u = j < 9 ? j / 9 : (j - 9) / 3
+      const [z, w, , h] = a.map((v, i) => v + (b[i] - v) * u)
+      tube(
+        graphite,
+        [-0.68, -0.48, -0.07, 0.07, 0.48, 0.68].map((x) => [
+          w * x,
+          h + 0.022 - 0.016 * (x / 0.68) ** 2,
+          z,
+        ]),
+        0.00115,
+      )
+    }
     const [roofY, roofZ, roofLength, roofTilt] = m.roof
     // Crown the roof across its width and blend the front and rear headers.
     const roofShape = new T.BoxGeometry(1.23, 0.022, roofLength, 22, 1, 12)
@@ -1184,7 +1358,7 @@ export function makeCoupe(part, rimPart) {
       pos.setY(i, pos.getY(i) + 0.012 - 0.026 * u * u - 0.014 * v ** 4)
     }
     roofShape.computeVertexNormals()
-    const roof = new T.Mesh(roofShape, black)
+    const roof = new T.Mesh(roofShape, model === 'coupe' ? twill : black)
     roof.position.set(0, roofY, roofZ)
     roof.rotation.x = roofTilt
     roof.name = 'roof'
@@ -1482,6 +1656,10 @@ export function makeCoupe(part, rimPart) {
     lip,
     foil,
     wheels,
+    setWorkshopMap(texture) {
+      for (const mat of [paint, glass, twill])
+        mat.uniforms.workshopMap.value = texture
+    },
     paint: paint.uniforms,
     duck,
     // The pieces of the fitted body kit, for the exploded view.
@@ -1536,8 +1714,9 @@ export function makeCoupe(part, rimPart) {
       }
     },
     pose(state, travel, night, daylight = 0, studio = false) {
-      for (let { mount, rim } of wheels) {
+      for (let { mount, rim, lettering } of wheels) {
         rim.rotation.x = state.spin
+        lettering.visible = studio
         if (mount.position.z < 0) mount.rotation.y = -state.wheel * 0.218
       }
       body.rotation.z = state.roll
