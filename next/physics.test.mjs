@@ -116,10 +116,10 @@ test('the handbrake alone spins the car, even at 100 mph and with the gas held',
       assert.ok(turned > 1.6, `${v} m/s turned ${turned}`)
     }
 })
-test('full power and full lock in a low gear breaks the tail loose', (t) => {
+test('full power and full lock in a low gear breaks the tail loose with the aids off', (t) => {
   const c = start(9, 430, 0)
   let most = 0
-  run(c, 3, { steer: 1, gas: 1 }, (c) => (open(c), (most = Math.max(most, Math.abs(slide(c))))))
+  run(c, 3, { steer: 1, gas: 1, free: true }, (c) => (open(c), (most = Math.max(most, Math.abs(slide(c))))))
   t.diagnostic(`${(most * 57.3).toFixed(0)} degrees`)
   assert.ok(most > 0.5)
 })
@@ -140,6 +140,25 @@ function person(v, tap, gas) {
   )
   return most
 }
+test('everyday keyboard driving grips: no slide without the handbrake', (t) => {
+  const zigzag = (c, t) => ({ gas: 1, steer: Math.sin(t * 4) > 0 ? 1 : -1 })
+  for (const v of [9, 13, 20, 27, 36, 45, 58])
+    for (const [name, input] of Object.entries({
+      power: { steer: -1, gas: 1 },
+      lift: (c, t) => ({ steer: -1, gas: +(t < 1) }),
+      zigzag,
+      brake: { steer: -1, brake: 1 },
+    })) {
+      const c = start(v, 430, 0)
+      let most = 0
+      run(c, 3, input, (c) => {
+        open(c)
+        // Slide of the rear axle, which is zero in a slow, tight turn.
+        if (c.u > 5) most = Math.max(most, Math.abs(Math.atan2(c.w - 1.53 * c.turn, c.u)))
+      })
+      assert.ok(most < 0.26, `${name} at ${v} m/s slid ${(most * 57.3).toFixed(0)} degrees`)
+    }
+})
 test('a short slide can be caught with opposite lock and a long one cannot', (t) => {
   const short = person(20, 0.4, 0.3),
     long = person(24, 0.8, 0.3)

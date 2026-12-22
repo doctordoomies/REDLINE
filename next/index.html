@@ -239,6 +239,11 @@
       font-size: 13px;
       text-shadow: 0 1px 8px #000a;
     }
+    @media (max-width: 480px) {
+      #credits {
+        top: calc(max(14px, env(safe-area-inset-top)) + 58px);
+      }
+    }
   </style>
   <script type="importmap">
     {
@@ -248,18 +253,18 @@
         "three/examples/jsm/": "./vendor/addons/",
         "postprocessing": "./vendor/postprocessing.js",
         "n8ao": "./vendor/n8ao.js",
-        "./cars.js": "./cars.js?v=4",
-        "./chase.js": "./chase.js?v=4",
-        "./course.js": "./course.js?v=4",
-        "./effects.js": "./effects.js?v=4",
-        "./film.js": "./film.js?v=4",
-        "./fog.js": "./fog.js?v=4",
-        "./light.js": "./light.js?v=4",
-        "./mirror.js": "./mirror.js?v=4",
-        "./physics.js": "./physics.js?v=4",
-        "./road.js": "./road.js?v=4",
-        "./sound.js": "./sound.js?v=4",
-        "./world.js": "./world.js?v=4"
+        "./cars.js": "./cars.js?v=5",
+        "./chase.js": "./chase.js?v=5",
+        "./course.js": "./course.js?v=5",
+        "./effects.js": "./effects.js?v=5",
+        "./film.js": "./film.js?v=5",
+        "./fog.js": "./fog.js?v=5",
+        "./light.js": "./light.js?v=5",
+        "./mirror.js": "./mirror.js?v=5",
+        "./physics.js": "./physics.js?v=5",
+        "./road.js": "./road.js?v=5",
+        "./sound.js": "./sound.js?v=5",
+        "./world.js": "./world.js?v=5"
       }
     }
   </script>
@@ -272,8 +277,7 @@
     <div id="knob" hidden></div>
     <div id="hint">
       <span class="keys"
-        >Arrow keys or WASD to drive, Space to slide<br />C changes the camera, R puts you back on the
-        road</span
+        >Arrow keys or WASD to drive, Space to slide<br />T turns traction control on or off<br />C changes the camera, R puts you back on the road</span
       >
       <span class="touch">Slide your left thumb to steer<br />Hold Gas to go</span>
     </div>
@@ -286,6 +290,7 @@
         <button id="camera">Camera</button>
         <button id="look" aria-pressed="false">Look</button>
         <button id="reset">Reset</button>
+        <button id="aids" aria-pressed="true">Traction</button>
         <button id="sound" aria-pressed="true">Sound</button>
       </div>
       <div class="set">
@@ -308,6 +313,6 @@
     </div>
     <a id="credits" href="./credits.html">Credits</a>
     <div id="wait" role="status">Loading the road</div>
-    <script type="module" src="./main.js?v=4"></script>
+    <script type="module" src="./main.js?v=5"></script>
   </body>
 </html>
