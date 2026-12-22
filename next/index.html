@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>REDLINE realism sample</title>
+    <meta name="claude:search" content="A drivable 3D sports car on a coastal highway at sunset. Steer with arrow keys or by touching a side, switch to Look to drag around the car, and pick a paint colour. A realistic browser racing game sample." />
+  <style>
+    :root {
+      color: #f3efe9;
+      font:
+        500 14px/1.2 system-ui,
+        sans-serif;
+    }
+    html,
+    body {
+      margin: 0;
+      height: 100%;
+      background: #14161b;
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .still > :not(canvas) {
+      display: none !important;
+    }
+    #wait {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: #14161b;
+      font-size: 16px;
+    }
+    #wait[hidden] {
+      display: none;
+    }
+    #dash {
+      position: fixed;
+      right: max(20px, env(safe-area-inset-right));
+      bottom: max(18px, env(safe-area-inset-bottom));
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+      text-shadow: 0 1px 10px #0008;
+    }
+    #speed {
+      font-size: 52px;
+      font-weight: 650;
+      letter-spacing: -0.03em;
+    }
+    #tools {
+      position: fixed;
+      left: max(16px, env(safe-area-inset-left));
+      bottom: max(16px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      max-width: calc(100vw - 150px);
+    }
+    .set {
+      display: flex;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 12px;
+      background: #0d0f13b8;
+    }
+    button {
+      min-width: 44px;
+      height: 44px;
+      padding: 0 16px;
+      border: 0;
+      border-radius: 9px;
+      background: none;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+    button[aria-pressed='true'] {
+      background: #f3efe9;
+      color: #14161b;
+    }
+    button:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: 2px;
+    }
+    [data-paint] {
+      padding: 0;
+      display: grid;
+      place-items: center;
+    }
+    [data-paint]::before {
+      content: '';
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--c);
+      box-shadow: inset 0 0 0 1px #fff6;
+    }
+    button[data-paint][aria-pressed='true'] {
+      background: #ffffff33;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.js",
+        "three/addons/": "./vendor/addons/",
+        "three/examples/jsm/": "./vendor/addons/",
+        "postprocessing": "./vendor/postprocessing.js",
+        "n8ao": "./vendor/n8ao.js"
+      }
+    }
+  </script>
+  <body>
+    <canvas id="view" aria-label="A car on a coastal highway at sunset"></canvas>
+    <div id="dash"><span id="speed">0</span> mph</div>
+    <div id="tools">
+      <div class="set">
+        <button data-mode="drive" aria-pressed="true">Drive</button
+        ><button data-mode="look" aria-pressed="false">Look</button>
+      </div>
+      <div class="set">
+        <button data-paint="red" aria-pressed="true" aria-label="Red paint" style="--c: #a80f1c"></button>
+        <button
+          data-paint="white"
+          aria-pressed="false"
+          aria-label="White paint"
+          style="--c: #e4e6e8"
+        ></button>
+        <button data-paint="lime" aria-pressed="false" aria-label="Lime paint" style="--c: #a4c400"></button>
+        <button data-paint="blue" aria-pressed="false" aria-label="Blue paint" style="--c: #164a9c"></button>
+        <button
+          data-paint="black"
+          aria-pressed="false"
+          aria-label="Black paint"
+          style="--c: #101216"
+        ></button>
+      </div>
+    </div>
+    <div id="wait" role="status">Loading the road</div>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
