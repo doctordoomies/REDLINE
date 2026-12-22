@@ -105,7 +105,16 @@
     button[data-paint][aria-pressed='true'] {
       background: #ffffff33;
     }
-  </style>
+    #credits {
+        position: fixed;
+        top: env(safe-area-inset-top);
+        right: env(safe-area-inset-right);
+        padding: 14px 20px;
+        color: inherit;
+        font-size: 13px;
+        text-shadow: 0 1px 8px #000a;
+      }
+    </style>
   <script type="importmap">
     {
       "imports": {
@@ -143,6 +152,7 @@
         ></button>
       </div>
     </div>
+    <a id="credits" href="./credits.html">Credits</a>
     <div id="wait" role="status">Loading the road</div>
     <script type="module" src="./main.js"></script>
   </body>
