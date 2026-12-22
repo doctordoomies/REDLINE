@@ -432,7 +432,7 @@ export async function world(scene, load, fine = true) {
     })
   // Streamed ground, road and barrier.
   const slots = []
-  for (let k = -2; k < 30; k++) {
+  for (let k = -4; k < 30; k++) {
     const g = new T.Group(),
       l = new T.Mesh(undefined, land),
       r = new T.Mesh(undefined, land),
@@ -609,13 +609,14 @@ export async function world(scene, load, fine = true) {
   const ocean = water()
   scene.add(ocean.mesh)
   return {
-    update(z, dt = 0) {
+    // `way` is 1 while the view faces along the road and -1 when it looks back.
+    update(z, dt = 0, way = 1) {
       ocean.time.value += dt
       ocean.mesh.position.x = 0
       ocean.mesh.position.z = Math.round(z / 50) * 50
       const here = Math.floor(z / span)
       for (const s of slots) {
-        const n = here - s.k,
+        const n = here - s.k * way,
           i = mod(n, count),
           set = sets[i],
           fineNow = Math.abs(s.k) < 4
@@ -631,13 +632,13 @@ export async function world(scene, load, fine = true) {
       }
       patches.forEach((q, i) => {
         let n = here + mod(i - here, count)
-        if (n - here > 1) n -= count
+        if (way > 0 ? n - here > 1 : n - here > count - 2) n -= count
+        const ahead = (here - n) * way
         q.g.position.z = (n - i) * span
-        q.g.visible = here - n < 9
-        q.near.visible = here - n < (fine ? 3 : 2)
-        for (const m of q.g.children) m.castShadow = fine && here - n >= 0 && here - n < 2
-        for (const m of q.bushes)
-          m.geometry = m.userData.lod[fine && (here - n === 0 || here - n === 1) ? 0 : 1]
+        q.g.visible = ahead < 9
+        q.near.visible = ahead < (fine ? 3 : 2)
+        for (const m of q.g.children) m.castShadow = fine && ahead >= 0 && ahead < 2
+        for (const m of q.bushes) m.geometry = m.userData.lod[fine && (ahead === 0 || ahead === 1) ? 0 : 1]
       })
     },
   }

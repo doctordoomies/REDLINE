@@ -3,7 +3,10 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <title>REDLINE realism sample</title>
-    <meta name="claude:search" content="A drivable 3D sports car on a coastal highway at sunset. Steer with arrow keys or by touching a side, switch to Look to drag around the car, and pick a paint colour. A realistic browser racing game sample." />
+  <meta
+    name="claude:search"
+    content="A drivable 3D sports car on a coastal highway at sunset. Steer with arrow keys or by touching a side, switch to Look to drag around the car, and pick a paint colour. A realistic browser racing game sample."
+  />
   <style>
     :root {
       color: #f3efe9;
@@ -42,26 +45,148 @@
     }
     #dash {
       position: fixed;
-      right: max(20px, env(safe-area-inset-right));
-      bottom: max(18px, env(safe-area-inset-bottom));
-      text-align: right;
+      right: max(24px, env(safe-area-inset-right));
+      bottom: max(22px, env(safe-area-inset-bottom));
+      width: 190px;
       font-variant-numeric: tabular-nums;
       pointer-events: none;
-      text-shadow: 0 1px 10px #0008;
+      text-shadow: 0 1px 10px #0009;
+    }
+    #dash div {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
     }
     #speed {
-      font-size: 52px;
+      font-size: 60px;
       font-weight: 650;
       letter-spacing: -0.03em;
+      line-height: 1;
+    }
+    #gear {
+      margin-left: auto;
+      font-size: 30px;
+      font-weight: 650;
+    }
+    #dash #meter {
+      display: block;
+      height: 5px;
+      margin-top: 8px;
+      border-radius: 3px;
+      background: #0007;
+      overflow: hidden;
+    }
+    #revs {
+      display: block;
+      height: 100%;
+      background: #f3efe9;
+      transform-origin: left;
+      transform: scaleX(0);
+    }
+    #revs.hot {
+      background: #ff4a2e;
     }
     #tools {
       position: fixed;
-      left: max(16px, env(safe-area-inset-left));
-      bottom: max(16px, env(safe-area-inset-bottom));
+      left: max(14px, env(safe-area-inset-left));
+      top: max(14px, env(safe-area-inset-top));
       display: flex;
       flex-wrap: wrap;
-      gap: 10px;
-      max-width: calc(100vw - 150px);
+      gap: 8px;
+      max-width: calc(100vw - 100px);
+    }
+    #hint {
+      position: fixed;
+      left: max(16px, env(safe-area-inset-left));
+      bottom: max(28px, env(safe-area-inset-bottom));
+      padding: 12px 18px;
+      border-radius: 12px;
+      background: #0d0f13c4;
+      line-height: 1.5;
+      pointer-events: none;
+      transition: opacity 0.6s;
+    }
+    #hint.gone {
+      opacity: 0;
+    }
+    .touch,
+    #pedals {
+      display: none;
+    }
+    #knob {
+      position: fixed;
+      width: 128px;
+      height: 56px;
+      margin: -28px 0 0 -64px;
+      border-radius: 28px;
+      background: #0d0f1377;
+      pointer-events: none;
+    }
+    #knob::after {
+      content: '';
+      position: absolute;
+      left: 42px;
+      top: 6px;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: #f3efe9d9;
+      transform: translateX(var(--x, 0));
+    }
+    @media (pointer: coarse) {
+      .touch {
+        display: inline;
+      }
+      .keys {
+        display: none;
+      }
+      #pedals {
+        position: fixed;
+        right: max(16px, env(safe-area-inset-right));
+        bottom: max(20px, env(safe-area-inset-bottom));
+        display: grid;
+        grid-template-columns: 78px 78px;
+        gap: 10px;
+      }
+      #pedals button {
+        height: 78px;
+        padding: 0;
+        border-radius: 20px;
+        background: #0d0f1399;
+      }
+      #pedals [data-pedal='gas'] {
+        height: 118px;
+        margin-top: -40px;
+      }
+      #pedals [data-pedal='hand'] {
+        height: 52px;
+        grid-column: 1;
+      }
+      #pedals button:active {
+        background: #f3efe9;
+        color: #14161b;
+      }
+      #dash {
+        right: auto;
+        left: 50%;
+        width: 150px;
+        margin-left: -75px;
+      }
+      #speed {
+        font-size: 44px;
+      }
+      #hint {
+        bottom: auto;
+        top: 150px;
+        width: max-content;
+        max-width: 80vw;
+      }
+    }
+    @media (pointer: coarse) and (orientation: portrait) {
+      #dash {
+        left: max(20px, env(safe-area-inset-left));
+        margin: 0;
+      }
     }
     .set {
       display: flex;
@@ -73,7 +198,7 @@
     button {
       min-width: 44px;
       height: 44px;
-      padding: 0 16px;
+      padding: 0 13px;
       border: 0;
       border-radius: 9px;
       background: none;
@@ -106,15 +231,15 @@
       background: #ffffff33;
     }
     #credits {
-        position: fixed;
-        top: env(safe-area-inset-top);
-        right: env(safe-area-inset-right);
-        padding: 14px 20px;
-        color: inherit;
-        font-size: 13px;
-        text-shadow: 0 1px 8px #000a;
-      }
-    </style>
+      position: fixed;
+      top: env(safe-area-inset-top);
+      right: env(safe-area-inset-right);
+      padding: 14px 20px;
+      color: inherit;
+      font-size: 13px;
+      text-shadow: 0 1px 8px #000a;
+    }
+  </style>
   <script type="importmap">
     {
       "imports": {
@@ -128,11 +253,28 @@
   </script>
   <body>
     <canvas id="view" aria-label="A car on a coastal highway at sunset"></canvas>
-    <div id="dash"><span id="speed">0</span> mph</div>
+    <div id="dash">
+      <div><span id="speed">0</span> mph <span id="gear">N</span></div>
+      <div id="meter"><i id="revs"></i></div>
+    </div>
+    <div id="knob" hidden></div>
+    <div id="hint">
+      <span class="keys"
+        >Arrow keys or WASD to drive, Space to slide<br />C changes the camera, R puts you back on the
+        road</span
+      >
+      <span class="touch">Slide your left thumb to steer<br />Hold Gas to go</span>
+    </div>
+    <div id="pedals">
+      <button data-pedal="hand">Slide</button><span></span> <button data-pedal="brake">Brake</button
+      ><button data-pedal="gas">Gas</button>
+    </div>
     <div id="tools">
       <div class="set">
-        <button data-mode="drive" aria-pressed="true">Drive</button
-        ><button data-mode="look" aria-pressed="false">Look</button>
+        <button id="camera">Camera</button>
+        <button id="look" aria-pressed="false">Look</button>
+        <button id="reset">Reset</button>
+        <button id="sound" aria-pressed="true">Sound</button>
       </div>
       <div class="set">
         <button data-paint="red" aria-pressed="true" aria-label="Red paint" style="--c: #a80f1c"></button>
