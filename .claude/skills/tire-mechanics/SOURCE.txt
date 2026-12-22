@@ -1,0 +1,5 @@
+Source: https://github.com/MP-AI-20/mechanical-engineering-skills
+Commit: 50434c7cdfe93d132534b7375a4c1d2d81d5029d
+Path: skills/tire-mechanics
+Licence: MIT
+Left out vault_notes.json, an index of files that are not in the repository.

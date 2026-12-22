@@ -47,9 +47,12 @@ export function chase(camera) {
       time += dt
       const fast = clamp(car.speed / 70, 0, 1)
       // Springs are advanced in small steps so they feel the same at any frame rate.
-      const travel = car.u > 1 ? wrap(Math.atan2(-car.vx, -car.vz) - yaw) : 0
-      const blend = clamp((car.speed - 3) / 9, 0, 1)
-      const want = yaw + travel * 0.62 * blend - car.turn * 0.15 * blend
+      // In a slide it leans towards the way the car is moving; in a spin it stays
+      // with the movement and lets the car turn in the picture.
+      const travel = car.gear < 0 ? 0 : wrap(Math.atan2(-car.vx, -car.vz) - yaw),
+        spun = clamp((Math.abs(travel) - 0.6) / 1.2, 0, 1)
+      const blend = clamp((car.speed - 2.5) / 6, 0, 1)
+      const want = yaw + travel * (0.6 + 0.4 * spun) * blend - car.turn * 0.15 * blend * (1 - spun)
       const n = Math.max(1, Math.ceil(dt / 0.008)),
         h = dt / n
       for (let i = 0; i < n; i++) {

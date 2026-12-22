@@ -1,17 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { put, step, vehicle } from './physics.js'
+import { launch, put, step, vehicle, wheels } from './physics.js'
 import { centre, half, locate, place, slope } from './course.js'
 
 const dt = 1 / 240
-const start = (v = 0, z = 430, d = 2) => {
-  const c = put(vehicle(z, d), z, d)
-  c.vx = -Math.sin(c.yaw) * v
-  c.vz = -Math.cos(c.yaw) * v
-  c.u = c.speed = v
-  c.gear = v > 50 ? 5 : v > 35 ? 3 : v > 20 ? 2 : 0
-  return c
-}
+const start = (v = 0, z = 430, d = 2) => launch(put(vehicle(z, d), z, d), v)
 const none = { steer: 0, gas: 0, brake: 0, hand: false }
 function run(c, seconds, input, watch) {
   for (let t = 0; t < seconds; t += dt) {
@@ -57,7 +50,7 @@ test('accelerates, tops out and brakes like a fast road car', (t) => {
   assert.ok(c.speed > 60 && c.speed < 95)
   const b = start(27.8),
     z = b.z
-  run(b, 4, keep(2, { brake: 1 }), (c) => c.speed > 0.5 && (b.stop = z - c.z))
+  run(b, 4, keep(2, { brake: 1 }), (c) => c.speed < 0.5 && (b.stop ||= z - c.z))
   t.diagnostic(`100-0 km/h in ${b.stop.toFixed(1)} m`)
   assert.ok(b.stop > 26 && b.stop < 42)
 })
@@ -88,16 +81,65 @@ test('answers the wheel quickly and settles straight afterwards', (t) => {
   run(c, 1, { gas: 0.3 })
   assert.ok(Math.abs(c.turn) < 0.05)
 })
-test('handbrake starts a slide that throttle holds and the driver can end', (t) => {
-  const c = start(22, 430, -4)
-  run(c, 0.45, { steer: 1, hand: true })
-  const early = Math.abs(Math.atan2(c.w, c.u))
-  let held = 0
-  run(c, 1.1, { steer: 0.7, gas: 1 }, (c) => Math.abs(Math.atan2(c.w, c.u)) > 0.2 && (held += dt))
-  t.diagnostic(`slide ${early.toFixed(2)} rad, held ${held.toFixed(2)} s`)
-  assert.ok(early > 0.15 && held > 0.6)
-  run(c, 1.6, { steer: 0, gas: 0.2 })
-  assert.ok(Math.abs(Math.atan2(c.w, c.u)) < 0.12 || c.hit > 0.1 || c.speed < 8)
+const slide = (c) => Math.atan2(c.w, c.u)
+// Keep the car away from the walls, to watch it on open ground.
+const open = (c) => {
+  if (Math.abs(c.d) < 5) return
+  const { x, wz } = put({ ...c }, c.z, 0)
+  Object.assign(c, { x, wz, d: 0 })
+}
+test('holding the handbrake and a direction spins the car right round', (t) => {
+  for (const v of [16, 22, 30, 40])
+    for (const steer of [-1, 1]) {
+      const c = start(v, 430, 0),
+        from = c.yaw
+      let turned = 0,
+        opposite = 0
+      run(c, 3, { steer, hand: true }, (c) => {
+        open(c)
+        turned = Math.max(turned, (from - c.yaw) * steer)
+        opposite = Math.max(opposite, -c.steer * steer)
+      })
+      t.diagnostic(`${v} m/s: turned ${(turned * 57.3).toFixed(0)} degrees`)
+      assert.ok(turned > 2.1)
+      assert.ok(opposite < 0.01, 'the wheels never steer against the driver')
+    }
+})
+test('full power and full lock in a low gear breaks the tail loose', (t) => {
+  const c = start(9, 430, 0)
+  let most = 0
+  run(c, 3, { steer: 1, gas: 1 }, (c) => (open(c), (most = Math.max(most, Math.abs(slide(c))))))
+  t.diagnostic(`${(most * 57.3).toFixed(0)} degrees`)
+  assert.ok(most > 0.5)
+})
+// Someone on a keyboard: sees the slide late and can only press left, right or nothing.
+function person(v, tap, gas) {
+  const c = start(v, 430, 0),
+    seen = []
+  let most = 0
+  run(
+    c,
+    4,
+    (c, t) => {
+      seen.push(slide(c) - c.turn * 0.28)
+      const e = seen[Math.max(0, seen.length - 44)]
+      return t < tap ? { steer: -1, hand: true } : { steer: Math.abs(e) > 0.1 ? Math.sign(e) : 0, gas }
+    },
+    (c) => (open(c), (most = Math.max(most, Math.abs(slide(c))))),
+  )
+  return most
+}
+test('a short slide can be caught with opposite lock and a long one cannot', (t) => {
+  const short = person(20, 0.4, 0.3),
+    long = person(24, 0.8, 0.3)
+  t.diagnostic(`short ${(short * 57.3).toFixed(0)}, long ${(long * 57.3).toFixed(0)} degrees`)
+  assert.ok(short > 0.2 && short < 1)
+  assert.ok(long > 1.6)
+})
+test('locked wheels stop turning and mark the road', () => {
+  const c = start(25, 430, 0)
+  run(c, 0.4, { hand: true })
+  wheels.forEach((w, i) => assert.ok(w.front ? c.omega[i] > 30 : c.omega[i] === 0 && c.skid[i] > 0.5))
 })
 test('walls stop the car, never add speed, and never let it through', () => {
   for (const angle of [0.1, 0.4, 0.9, 1.5, -0.2, -0.8, -1.5]) {
