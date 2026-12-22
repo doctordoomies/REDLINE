@@ -32,6 +32,11 @@ const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(50, 1, 0.1, 7000)
 haze(scene, 0.00042)
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+// Plain images also load on pages whose security rules forbid fetching blobs.
+loader.register((parser) => {
+  parser.textureLoader = new T.TextureLoader()
+  return { name: 'plain-images' }
+})
 const load = (u) => loader.loadAsync(u)
 const [{ follow, dome }, land, hero] = await Promise.all([
   light(scene, renderer, fine ? 4096 : 2048),
