@@ -1,5 +1,6 @@
 import * as T from './three.js'
 import { mergeGeometries } from './utils.js'
+import { band, top, sideAt } from './m4.js?v=1'
 
 // Model each rigid group once, batching the hardware by pivot.
 const black = 0x101322,
@@ -391,6 +392,28 @@ function suspension(f, root) {
     return { damper, spring, cap }
   })
 }
+// The coupe's nose tapers, so its fixed bay parts tuck inside that skin.
+// Both shapes are kept and swapped with the model.
+function tuck(mesh, z0 = 0) {
+  const sedan = mesh.geometry,
+    coupe = sedan.clone(),
+    p = coupe.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const z = Math.max(-2.27, p.getZ(i) + z0),
+      x = p.getX(i),
+      y = p.getY(i)
+    const wide = band(sideAt(z), Math.min(y, 0.7)).x - 0.1,
+      u = Math.min(Math.abs(x), wide)
+    // Halve heights near the lid instead of cutting them, so caps keep shape.
+    const lid = top(u, z) - 0.03,
+      over = Math.max(0, y - lid + 0.08)
+    p.setXYZ(i, Math.sign(x) * u, Math.min(lid, y - over / 2), z - z0)
+  }
+  coupe.computeBoundingSphere()
+  return (model) => {
+    mesh.geometry = model === 'coupe' ? coupe : sedan
+  }
+}
 export function makeHardware(part) {
   const f = factory(part),
     root = new T.Group()
@@ -417,7 +440,13 @@ export function makeHardware(part) {
     ])
   }
   f.flush(braces)
+  const shapes = [
+    tuck(engine.children[0], -1.74),
+    tuck(cargo.children[0], 2),
+    tuck(braces.children[0]),
+  ]
   return {
+    fit: (model) => shapes.forEach((set) => set(model)),
     root,
     engine,
     ...bay,
