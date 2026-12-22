@@ -28,6 +28,7 @@ export const tune = {
   brake: 5200, // whole car, per axle balance below
   balance: 0.62,
   handbrake: 3800,
+  uneven: 0.1, // difference between the two rear tyres on the handbrake
   steerLock: 0.6,
   tightFrom: 11, // speeds between which traction control wakes up in a corner
   tightTo: 24,
@@ -59,7 +60,7 @@ export function vehicle(z, d) {
   return {
     ...{ x: 0, y: height(z), wz: 0, yaw: Math.atan(s), vx: 0, vz: 0, turn: 0 },
     ...{ z, d, k, wheel: 0, steer: 0, gear: 0, rpm: 900, shift: 0, wait: 0, gas: 0, pedal: 0 },
-    ...{ u: 0, w: 0, speed: 0, ax: 0, ay: 0, loose: 0, over: 0, slide: 0, rest: 0, wild: 0 },
+    ...{ u: 0, w: 0, speed: 0, ax: 0, ay: 0, loose: 0, over: 0, slide: 0, rest: 0, wild: 0, tail: 1 },
     ...{ roll: 0, rollV: 0, nose: 0, noseV: 0, lift: 0, liftV: 0, hit: 0, scrape: 0 },
     omega: [0, 0, 0, 0], // wheel speeds
     angle: [0, 0, 0, 0],
@@ -128,7 +129,8 @@ export function step(c, input, dt) {
   const travel = Math.atan2(w + t.front * c.turn, Math.max(Math.abs(u), 2.5)) * (u < 0 ? -1 : 1)
   const useful = ((t.front + t.rear) * 10.5) / Math.max(1, u * u) + mix(0.09, 0.055, ramp(20, 65, speed)),
     counter = Math.max(0, travel * Math.sign(c.wheel)) * ramp(4, 9, u)
-  const free = u > 0 ? (1 - Math.abs(c.wheel)) * 0.75 * ramp(4, 10, u) : 0
+  // On the handbrake the driver grips the wheel, so nothing straightens the car.
+  const free = u > 0 && !input.hand ? (1 - Math.abs(c.wheel)) * 0.75 * ramp(4, 10, u) : 0
   const want = c.wheel * Math.min(t.steerLock, useful + counter) + travel * free
   c.steer += (clamp(want, -t.steerLock, t.steerLock) - c.steer) * (1 - Math.exp(-24 * dt))
 
@@ -169,6 +171,9 @@ export function step(c, input, dt) {
     st = Math.sin(tilt)
   const cd = Math.cos(c.steer),
     sd = Math.sin(c.steer)
+  // Two locked tyres never drag equally. The difference is what starts a spin when
+  // the wheel is straight; it goes the way the car was last turned.
+  if (Math.abs(c.wheel) > 0.05) c.tail = Math.sign(c.wheel)
   let fu = 0,
     fw = 0,
     mz = 0,
@@ -188,7 +193,8 @@ export function step(c, input, dt) {
     const mu =
       (front ? t.gripFront : t.gripRear) *
       mix(1, t.gravel, soft) *
-      (1 - t.overload * clamp(load / rest - 1, -1, 1.5))
+      (1 - t.overload * clamp(load / rest - 1, -1, 1.5)) *
+      (input.hand && !front ? 1 + s * c.tail * t.uneven : 1)
 
     // Speed of the contact patch in the wheel's own frame.
     const vu = u - c.turn * ox,
