@@ -1,5 +1,5 @@
 import * as T from './three.js'
-import { makeHardware } from './hardware.js?v=11'
+import { makeHardware } from './hardware.js?v=12'
 import { fitFrame } from './fit.js?v=10'
 
 // Local focal point, yaw, pitch and minimum width and height in metres.
@@ -98,6 +98,7 @@ export function createWorkshop(coupe, parts, lens, $, motion, cue) {
   function apply(build) {
     if (active === build) return
     coupe.apply(build)
+    hardware?.fit(build.model ?? 'coupe')
     active = build
   }
   function focus(overview) {

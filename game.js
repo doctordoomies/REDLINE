@@ -1,8 +1,8 @@
 import { Rewards, contracts } from './rewards.js?v=12'
 import { cr } from './economy.js?v=11'
-import { createWorkshop } from './workshop.js?v=11'
+import { createWorkshop } from './workshop.js?v=12'
 import { powertrain } from './sound.js'
-import { makeCoupe } from './coupe.js?v=13'
+import { makeCoupe } from './coupe.js?v=14'
 import {
   loadAsphalt,
   roadWorld,
