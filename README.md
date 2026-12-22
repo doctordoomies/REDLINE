@@ -17,13 +17,14 @@ From the repository root, run `python3 -m http.server 8000` and open http://loca
 
 ## Goals and credits
 
-Open **Goals** before racing or while paused. Select **Payout** after finishing to see the breakdown. Distance pays 150 CR every 250 m, a close pass earns 100–500 CR, a nitro ring earns 125 CR and finishing adds 2,000 CR. Three goals pay once per race.
+Open **Goals** before racing or while paused. Select **Payout** after finishing to see the breakdown. Distance pays 150 CR every 250 m, a close pass earns 100–500 CR, a slingshot earns 100–200 CR, a nitro ring earns 125 CR and finishing adds 2,000 CR. Four goals pay once per race.
 
 | Goal | Requirement | Bonus |
 | --- | --- | ---: |
 | Clean line | Drive 1,000 continuous meters without a traffic impact | 600 CR |
 | Ring hunter | Collect four nitro rings | 800 CR |
 | Thread the needle | Reach a 3× close-pass chain | 1,000 CR |
+| Slingshot | Fire three fully charged slingshots | 450 CR |
 
 The wallet receives credits as you earn them. Restarting resets goal progress and race earnings while keeping banked credits.
 
@@ -64,6 +65,7 @@ The orange section of the route marks Harbor Bridge. From 2 to 3 km (17:00–20:
 ## Racing tips
 
 - Follow a car at 6–32 m above 94 km/h without braking or boosting to recharge nitro.
+- Drafting also charges a slingshot. Steer out of the car's lane while it is still ahead to release the charge as a 1.4-second surge that lifts your top speed by up to 29 km/h. The charge fills after 0.3 seconds in the draft or 5 m of closing on the car, whichever comes first, so the later you pull out, the closer you are to full. Braking, nitro or an impact discards it, and a charge you don't use within 0.6 seconds of leaving the draft is lost.
 - Pass within roughly a meter of another car to start a chain. Another close pass within five seconds adds a multiplier, up to 5×. An impact breaks the chain.
 - Collect cyan rings for 125 credits and 45% nitro. Traffic can obstruct a ring.
 - Complete a run to record a ghost. The fastest recorded replay is saved locally. Negative splits mean you are ahead. Older personal best times without a replay remain on the title screen.

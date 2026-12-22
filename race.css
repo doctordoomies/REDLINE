@@ -42,6 +42,21 @@
   color: #73faff;
   font-size: 17px;
 }
+#draft.charging:after {
+  content: '';
+  display: block;
+  height: 3px;
+  margin: 3px auto 0;
+  width: calc(var(--charge, 0) * min(100%, 220px));
+  background: #73faff;
+  transform: skew(-16deg);
+}
+#draft.ready {
+  color: #dfff39;
+}
+#draft.ready:after {
+  background: #dfff39;
+}
 #combo {
   font-size: 22px;
   color: #eaff52;
@@ -73,6 +88,9 @@
 #shade.boosting {
   box-shadow: inset 0 0 9vmin #00cfff55;
 }
+#shade.sling {
+  box-shadow: inset 0 0 9vmin #dfff394d;
+}
 @media (max-width: 850px) {
   #raceInfo {
     top: calc(2vh + 50px);
@@ -86,6 +104,9 @@
   #delta,
   #draft {
     font-size: 14px;
+  }
+  #draft.charging:after {
+    margin-right: 0;
   }
   #combo {
     font-size: 17px;

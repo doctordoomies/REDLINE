@@ -32,6 +32,8 @@ export function chassis() {
     speed: 0,
     ax: 0,
     slip: 0,
+    sling: 0,
+    slingPower: 0,
   }
 }
 export function drive(
@@ -77,6 +79,12 @@ export function drive(
   const sunset = sunsetPower(hourAt(d))
   const scale = 1 + peakBonus * sunset
   const vmax = (tune.top - 19 - boostTop) * scale
+  // A slipstream slingshot lifts the cruise cap and fades over 0.4 s.
+  // Braking ends it. Nitro top speed stays the absolute limit.
+  if (brake) state.sling = 0
+  const sling = state.slingPower * clamp(state.sling / 0.4, 0, 1)
+  state.sling = state.sling > dt + 1e-9 ? state.sling - dt : 0
+  const cap = vmax + 8 * sling
   const power =
     (induction === 1
       ? 5.4 * clamp((speed - 17) / 14, 0, 1)
@@ -97,14 +105,14 @@ export function drive(
     ? -(tune.brake ?? 31)
     : boost
       ? 23 + 6 * sunset + power + boostAccel + (state.stage === 2 ? 7 : 0)
-      : speed > vmax
+      : speed > cap
         ? -9
-        : torque * (state.shift > 0 ? 0.25 : 1)
+        : torque * (state.shift > 0 ? 0.25 : 1) + 11 * sling
   if (draft && !brake && !boost && speed < vmax + 3) ax += 4
   // Rolling and cornering loss grow with slip angle.
   ax -= Math.abs(vx * turn) * 0.13 + Math.abs(load) * 0.065
   let v = clamp(speed + ax * dt, 0, tune.top * scale)
-  if (!boost && !brake && speed <= vmax && !draft) v = Math.min(vmax, v)
+  if (!boost && !brake && speed <= cap && !draft) v = Math.min(cap, v)
   let nx = x + vx * dt
   state.scrub = Math.max(0, state.scrub - dt)
   if (Math.abs(nx) > 8.64) {

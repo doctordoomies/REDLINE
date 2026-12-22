@@ -1,4 +1,4 @@
-import { Rewards, contracts } from './rewards.js?v=11'
+import { Rewards, contracts } from './rewards.js?v=12'
 import { cr } from './economy.js?v=11'
 import { createWorkshop } from './workshop.js?v=11'
 import { powertrain } from './sound.js'
@@ -20,8 +20,9 @@ import {
   setGrid,
   trafficStep,
   horizon,
-} from './drive.js?v=11'
-import { Run, sectors } from './race.js?v=11'
+} from './drive.js?v=12'
+import { Run, sectors } from './race.js?v=12'
+import { slingshot, slingStep, minCharge, surgeTime } from './slingshot.js?v=12'
 import * as T from './three.js'
 import { mergeGeometries } from './utils.js'
 async function loadModel(name, up) {
@@ -293,6 +294,7 @@ function format(n) {
   )
 }
 let run,
+  sling = slingshot(),
   rewards,
   trafficSeed,
   accumulated = 0
@@ -302,6 +304,7 @@ function trafficRandom() {
 }
 function setup() {
   run = new Run()
+  sling = slingshot()
   rewards = new Rewards()
   $('goalsHud').textContent = 'GOALS   0 / ' + contracts.length
   nextRing = 400
@@ -369,6 +372,7 @@ function showGoals() {
     ['Distance', '150 every 250 m', r.distance],
     ['Close passes', '100–500 per pass', r.passes],
     ['Nitro rings', '125 each', r.rings],
+    ['Slingshots', '100–200 each', r.slings],
     ['Finish', '2,000 at 5 km', r.finish],
     ['Goals', 'Once per race', r.bonus],
   ]
@@ -412,6 +416,7 @@ function screen(state) {
       ['TOP KM/H', Math.round(run.peak * 3.6)],
       ['RINGS', run.rings + '/12'],
       ['NEAR MISSES', run.passes],
+      ['SLINGSHOTS', run.slings],
       ['BEST CHAIN', '×' + run.maxCombo],
       ['IMPACTS', run.hits],
     ]
@@ -613,6 +618,7 @@ function step(dt) {
   if (notice <= 0 && $('toast').textContent) $('toast').textContent = ''
   for (let l of lights) l.material.opacity = brake ? 1 : 0.46
   run.drafting = false
+  let leader = null
   for (let a of traffic) {
     let gap = Math.abs(a.x - x)
     if (Math.abs(a.z) < 4.48) a.nearest = Math.min(a.nearest, gap)
@@ -624,8 +630,10 @@ function step(dt) {
       !boost &&
       !brake &&
       hit <= 0
-    )
+    ) {
       run.drafting = true
+      if (!leader || a.z < leader.z) leader = a
+    }
     if (gap < 1.92 && a.z >= 3.5 && a.z < 4.48 && (hit > 0 || a.passed)) {
       v = Math.min(v, a.v)
       a.z = 4.5
@@ -644,7 +652,7 @@ function step(dt) {
       if (!glance && a.z > 0) a.z = Math.max(a.z, 4.56)
       hit = 1.65
       boost = false
-      dynamics.boostTime = dynamics.stage = 0
+      dynamics.boostTime = dynamics.stage = dynamics.sling = 0
       run.impact()
       cue(125, 28, 0.34, 0.21)
       flash(glance ? 'SIDESWIPE' : 'IMPACT')
@@ -660,6 +668,22 @@ function step(dt) {
         flash('CLOSE PASS  +' + prize + ' CR')
       }
     }
+  }
+  const power = slingStep(sling, dt, {
+    leader,
+    x,
+    speed: v,
+    brake,
+    boost,
+    hit,
+    surging: dynamics.sling > 0,
+  })
+  if (power) {
+    dynamics.sling = surgeTime
+    dynamics.slingPower = power
+    const prize = run.slingshot(power)
+    cue(190, 1250, 0.42, 0.13)
+    flash((power >= 1 ? 'FULL SLINGSHOT' : 'SLINGSHOT') + '  +' + prize + ' CR')
   }
   ringStep()
   const amount = rewards.advance(d, run)
@@ -1079,7 +1103,9 @@ function raceView(light) {
       ? 'impact'
       : boost
         ? 'boosting'
-        : ''
+        : dynamics.sling > 0
+          ? 'sling'
+          : ''
     : ''
   if (!active) return
   if (gain && mode === 'run') {
@@ -1109,11 +1135,21 @@ function raceView(light) {
       ? ''
       : (diff > 0 ? '+' : '') + diff.toFixed(2) + ' S  /  GHOST'
   $('delta').style.color = diff > 0 ? '#ffac99' : '#73faff'
+  const ready = sling.charge >= minCharge
   $('draft').textContent = run.blocked
     ? 'STEER TO PASS'
-    : run.drafting
-      ? 'SLIPSTREAM  + NITRO'
-      : ''
+    : dynamics.sling > 0
+      ? 'SLINGSHOT'
+      : run.drafting
+        ? ready
+          ? 'SLIPSTREAM  /  PULL OUT TO SLINGSHOT'
+          : 'SLIPSTREAM  + NITRO'
+        : sling.leader && ready
+          ? 'PULL OUT TO SLINGSHOT'
+          : ''
+  $('draft').classList.toggle('charging', !!sling.leader && !run.blocked)
+  $('draft').classList.toggle('ready', ready)
+  $('draft').style.setProperty('--charge', sling.charge)
   for (const side of [-1, 1]) {
     const adjacent = traffic.some(
       (a) =>
@@ -1245,7 +1281,8 @@ function frame(now) {
   pull +=
     ((minimalMotion.matches
       ? 0
-      : (boost ? 1 : 0) + light.power * 0.55 * Math.min(v / 70, 1)) -
+      : (boost ? 1 : dynamics.sling > 0 ? 0.6 : 0) +
+        light.power * 0.55 * Math.min(v / 70, 1)) -
       pull) *
     (1 - Math.exp(-7 * frameDt))
   const lensFov = intro

@@ -22,17 +22,25 @@ export const contracts = [
     unit: '×',
     bonus: 1000,
   },
+  {
+    label: 'Slingshot',
+    description: 'Pull out of a fully charged slipstream three times',
+    target: 3,
+    unit: '',
+    bonus: 450,
+  },
 ]
 export class Rewards {
   distance = 0
   rings = 0
   passes = 0
+  slings = 0
   finish = 0
   bonus = 0
   total = 0
   hits = 0
   lastHit = 0
-  progress = [0, 0, 0]
+  progress = [0, 0, 0, 0]
   complete = 0
   unlocked = 0
   advance(d, run) {
@@ -46,6 +54,7 @@ export class Rewards {
     p[0] = Math.max(p[0], Math.floor(d - this.lastHit))
     p[1] = run.rings
     p[2] = run.maxCombo
+    p[3] = run.fullSlings
     for (let i = 0; i < contracts.length; i++) {
       const bit = 1 << i
       if (!(this.complete & bit) && p[i] >= contracts[i].target) {
@@ -57,10 +66,16 @@ export class Rewards {
     this.distance = Math.min(20, Math.floor(d / 250)) * 150
     this.rings = run.rings * 125
     this.passes = run.passCredits
+    this.slings = run.slingCredits
     this.finish = d >= 5000 ? 2000 : 0
     const previous = this.total
     this.total =
-      this.distance + this.rings + this.passes + this.bonus + this.finish
+      this.distance +
+      this.rings +
+      this.passes +
+      this.slings +
+      this.bonus +
+      this.finish
     return this.total - previous
   }
 }

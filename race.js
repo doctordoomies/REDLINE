@@ -6,12 +6,14 @@ export const sectors = [
   'Midnight Mile',
   'Final Sprint',
 ]
+import { slingPrize, full } from './slingshot.js?v=12'
 const key = 'redlineReplay1'
 export class Run {
   constructor() {
     this.trace = [[0, 0]]
     this.rings = 0
     this.passCredits = 0
+    this.slings = this.fullSlings = this.slingCredits = 0
     this.cursor = 1
     this.combo =
       this.maxCombo =
@@ -55,6 +57,13 @@ export class Run {
     this.comboLeft = 5
     const prize = 100 * this.combo
     this.passCredits += prize
+    return prize
+  }
+  slingshot(power) {
+    this.slings++
+    if (full(power)) this.fullSlings++
+    const prize = slingPrize(power)
+    this.slingCredits += prize
     return prize
   }
   impact() {
