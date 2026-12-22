@@ -40,8 +40,9 @@ function palette(hour) {
 export function makeSky(canvas) {
   const ctx = canvas.getContext('2d', { alpha: false })
   let w, h, last
-  function resize(width, height) {
-    const scale = Math.min(1.45, devicePixelRatio, 2000 / width, 1800 / height)
+  function resize(width, height, quality = 1) {
+    const scale =
+      Math.min(1.45, devicePixelRatio, 2000 / width, 1800 / height) * quality
     w = canvas.width = Math.round(width * scale)
     h = canvas.height = Math.round(height * scale)
     last = null

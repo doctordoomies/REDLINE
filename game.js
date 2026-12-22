@@ -9,7 +9,8 @@ import {
   curveMaterial,
   tunnelLevel,
 } from './highway.js?v=11'
-import { makeSky } from './sky.js'
+import { makeSky } from './sky.js?v=15'
+import { Quality } from './quality.js?v=15'
 import { readParts } from './models.js?v=8'
 import { makeFleet } from './traffic.js?v=8'
 import { hourAt, skyLight, clockText, peakBonus } from './cycle.js'
@@ -55,15 +56,12 @@ function rand() {
   return (seed = (seed * 16807) % 2147483647) / 2147483647
 }
 const minimalMotion = matchMedia('(prefers-reduced-motion: reduce)')
-let idleRendered = false,
-  slow = 0
-function adjustPixels(dt) {
-  if (dt > 0.041) slow += dt
-  else slow = Math.max(0, slow - dt * 0.6)
-  if (slow > 1.3 && renderer.getPixelRatio() > 0.68) {
-    renderer.setPixelRatio(Math.max(0.68, renderer.getPixelRatio() * 0.8))
-    slow = 0
-  }
+const quality = new Quality()
+let idleRendered = false
+// The sky is a second full-screen canvas, so it follows the same scale.
+function setPixels() {
+  renderer.setPixelRatio(quality.ratio(devicePixelRatio))
+  sky.resize(innerWidth, innerHeight, quality.scale)
 }
 function resize() {
   idleRendered = false
@@ -73,8 +71,7 @@ function resize() {
   cam.fov = w < h ? 72 : 59
   cam.updateProjectionMatrix()
   renderer.setSize(w, h)
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65))
-  sky.resize(w, h)
+  setPixels()
 }
 onresize = resize
 resize()
@@ -427,7 +424,10 @@ function screen(state) {
       )
       .join('')
   }
-  if (state === 'run') prev = performance.now()
+  if (state === 'run') {
+    prev = performance.now()
+    quality.restart()
+  }
   $('raceGarage').hidden = state !== 'run'
   $('goalsBtn').hidden = state === 'run'
   $('goalsBtn').querySelector('span').textContent =
@@ -1195,7 +1195,7 @@ function frame(now) {
   prev = now
   if (dt > 3 && mode === 'run') pause()
   const frameDt = Math.min(dt, 0.1)
-  if (mode === 'run') adjustPixels(dt)
+  if (mode === 'run' && quality.sample(dt, devicePixelRatio)) setPixels()
   if (
     (mode === 'intro' || mode === 'pause' || mode === 'done') &&
     idleRendered
