@@ -79,10 +79,10 @@ test('switching cars restarts the charge and nothing charges during a surge', ()
   assert.equal(t.charge, 0)
 })
 
-test('prizes scale with charge from 200 to 400 credits', () => {
-  assert.equal(slingPrize(minCharge), 200)
-  assert.equal(slingPrize(0.5), 250)
-  assert.equal(slingPrize(1), 400)
+test('prizes scale with charge from 100 to 200 credits', () => {
+  assert.equal(slingPrize(minCharge), 100)
+  assert.equal(slingPrize(0.5), 125)
+  assert.equal(slingPrize(1), 200)
 })
 
 function cruise(tune, seconds, state = chassis(), v = 0, brake = false) {
@@ -131,10 +131,10 @@ test('three full slingshots pay the goal once and the ledger adds up', () => {
   run.slingshot(0.5)
   run.slingshot(1)
   run.slingshot(1)
-  assert.equal(r.advance(100, run), 250 + 800)
+  assert.equal(r.advance(100, run), 125 + 400)
   assert.equal(r.complete & (1 << index), 0)
   run.slingshot(1)
-  assert.equal(r.advance(100, run), 400 + contracts[index].bonus)
+  assert.equal(r.advance(100, run), 200 + contracts[index].bonus)
   assert.equal(r.unlocked, 1 << index)
   assert.equal(run.slings, 4)
   assert.equal(

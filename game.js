@@ -2,7 +2,7 @@ import { Rewards, contracts } from './rewards.js?v=12'
 import { cr } from './economy.js?v=11'
 import { createWorkshop } from './workshop.js?v=11'
 import { powertrain } from './sound.js'
-import { makeCoupe } from './coupe.js?v=11'
+import { makeCoupe } from './coupe.js?v=13'
 import {
   loadAsphalt,
   roadWorld,
@@ -372,7 +372,7 @@ function showGoals() {
     ['Distance', '150 every 250 m', r.distance],
     ['Close passes', '100–500 per pass', r.passes],
     ['Nitro rings', '125 each', r.rings],
-    ['Slingshots', '200–400 each', r.slings],
+    ['Slingshots', '100–200 each', r.slings],
     ['Finish', '2,000 at 5 km', r.finish],
     ['Goals', 'Once per race', r.bonus],
   ]
@@ -783,6 +783,32 @@ for (let r of [3.02, 3.61]) {
   ring.rotation.x = -Math.PI / 2
   studio.add(ring)
 }
+// Capture once, before the player enters. The workshop is static and the
+// projection in the paint shader handles camera motion without six extra
+// scene renders per frame. Rebuild only when the WebGL context is restored.
+let workshopProbe
+function captureWorkshop() {
+  if (workshopProbe) return
+  workshopProbe = new T.WebGLCubeRenderTarget(256, {
+    generateMipmaps: true,
+    minFilter: T.LinearMipmapLinearFilter,
+  })
+  const camera = new T.CubeCamera(0.05, 40, workshopProbe)
+  camera.position.y = 1
+  const visible = player.visible
+  player.visible = false
+  try {
+    camera.update(renderer, studio)
+    coupe.setWorkshopMap(workshopProbe.texture)
+  } finally {
+    player.visible = visible
+  }
+}
+renderer.domElement.addEventListener('webglcontextrestored', () => {
+  workshopProbe?.dispose()
+  workshopProbe = null
+  coupe.setWorkshopMap(null)
+})
 let tune, returnMode
 const workshop = createWorkshop(
   coupe,
@@ -817,7 +843,7 @@ function openShop(jump) {
   idleRendered = false
   mode = 'garage'
   document.body.dataset.state = 'garage'
-  coupe.pose(idle, 0, 0)
+  coupe.pose(idle, 0, 0, 0, true)
   $('shade').className = ''
   studio.add(player)
   for (let el of ['menu', 'title', 'best']) $(el).hidden = true
@@ -848,6 +874,7 @@ function showroom(dt) {
   const range = workshop.update(dt, innerWidth, innerHeight)
   studio.fog.near = range + 3
   studio.fog.far = range + 16
+  captureWorkshop()
   renderer.render(studio, lens)
 }
 

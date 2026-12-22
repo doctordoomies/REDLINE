@@ -54,7 +54,7 @@ export function slingStep(
   if (s.grace <= 0 || a.z <= 0) drop(s)
   return 0
 }
-// Credits scale with the stored charge, rounded to 50 CR: 200 to 400.
+// Credits scale with the stored charge, rounded to 25 CR: 100 to 200.
 export const slingPrize = (power) =>
-  Math.round((100 + 300 * Math.min(1, power)) / 50) * 50
+  Math.round((50 + 150 * Math.min(1, power)) / 25) * 25
 export const full = (power) => power >= 1 - 1e-9

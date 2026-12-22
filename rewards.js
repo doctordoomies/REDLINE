@@ -27,7 +27,7 @@ export const contracts = [
     description: 'Pull out of a fully charged slipstream three times',
     target: 3,
     unit: '',
-    bonus: 900,
+    bonus: 450,
   },
 ]
 export class Rewards {

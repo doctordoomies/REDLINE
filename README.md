@@ -17,14 +17,14 @@ From the repository root, run `python3 -m http.server 8000` and open http://loca
 
 ## Goals and credits
 
-Open **Goals** before racing or while paused. Select **Payout** after finishing to see the breakdown. Distance pays 150 CR every 250 m, a close pass earns 100–500 CR, a slingshot earns 200–400 CR, a nitro ring earns 125 CR and finishing adds 2,000 CR. Four goals pay once per race.
+Open **Goals** before racing or while paused. Select **Payout** after finishing to see the breakdown. Distance pays 150 CR every 250 m, a close pass earns 100–500 CR, a slingshot earns 100–200 CR, a nitro ring earns 125 CR and finishing adds 2,000 CR. Four goals pay once per race.
 
 | Goal | Requirement | Bonus |
 | --- | --- | ---: |
 | Clean line | Drive 1,000 continuous meters without a traffic impact | 600 CR |
 | Ring hunter | Collect four nitro rings | 800 CR |
 | Thread the needle | Reach a 3× close-pass chain | 1,000 CR |
-| Slingshot | Fire three fully charged slingshots | 900 CR |
+| Slingshot | Fire three fully charged slingshots | 450 CR |
 
 The wallet receives credits as you earn them. Restarting resets goal progress and race earnings while keeping banked credits.
 
