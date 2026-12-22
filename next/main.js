@@ -133,6 +133,7 @@ addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return
   if (e.code === 'KeyC' && !e.repeat) nextView()
   if (e.code === 'KeyR' && !e.repeat) reset()
+  if (e.code === 'KeyT' && !e.repeat) $('aids').click()
   if (!keys[e.code] || (e.code === 'Space' && e.target.closest?.('button'))) return
   e.preventDefault()
   wake()
@@ -212,6 +213,12 @@ function nextView() {
 $('look').onclick = () => choose(mode === 'look' ? 'drive' : 'look')
 $('camera').onclick = nextView
 $('reset').onclick = reset
+// Traction and stability control, on unless the player wants the car to slide freely.
+let free = false
+$('aids').onclick = (e) => {
+  free = !free
+  e.currentTarget.setAttribute('aria-pressed', !free)
+}
 $('sound').onclick = (e) => {
   if (!audio) wake()
   else audio.toggle()
@@ -232,6 +239,7 @@ function controls() {
     gas: +held.has('gas'),
     brake: +held.has('brake'),
     hand: held.has('hand'),
+    free,
   }
   const pad = [...(navigator.getGamepads?.() || [])].find((p) => p?.connected && p.mapping === 'standard')
   if (pad) {
@@ -247,7 +255,7 @@ function controls() {
     padReset = b[1].pressed
     if (mode === 'look' && (o.gas > 0.1 || Math.abs(x) > 0.3)) choose('drive')
   }
-  return mode === 'look' ? { steer: 0, gas: 0, brake: 1, hand: true } : o
+  return mode === 'look' ? { steer: 0, gas: 0, brake: 1, hand: true, free } : o
 }
 
 // Physics runs in fixed steps; the picture blends the last two.

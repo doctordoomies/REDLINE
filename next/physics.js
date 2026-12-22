@@ -15,23 +15,26 @@ export const tune = {
   track: 0.81, // half
   tall: 0.5, // centre of mass height
   rollFront: 0.57, // share of sideways weight shift the front axle takes
-  gripFront: 1.3,
-  gripRear: 1.39,
+  gripFront: 1.34,
+  gripRear: 1.47,
   gravel: 0.6, // share of asphalt grip
   overload: 0.07, // grip lost as a tyre is loaded beyond its share
   peakAngle: 0.135, // slip where grip peaks: sideways, then along the wheel
   peakSpin: 0.11,
-  shape: 1.42, // how far grip falls once sliding: higher falls further
+  shape: 1.34, // how far grip falls once sliding: higher falls further
   wheel: 1.4, // wheel inertia
   engine: 0.11, // engine inertia
   lock: 900, // differential locking torque
   brake: 5200, // whole car, per axle balance below
-  balance: 0.62,
+  balance: 0.68,
   handbrake: 3800,
   uneven: 0.1, // difference between the two rear tyres on the handbrake
   steerLock: 0.6,
-  tightFrom: 11, // speeds between which traction control wakes up in a corner
-  tightTo: 24,
+  tractionFrom: 0.72, // rear tyre effort, 1 is the most it can give, where power is cut
+  tractionTo: 1.12,
+  stability: 2600, // most braking torque on one wheel to hold the car straight
+  driftFree: 0.07, // slide angle stability control leaves alone
+  fade: 0.6, // seconds for the aids to come back after the handbrake
   gears: [5, 3.2, 2.143, 1.72, 1.314, 1, 0.822, 0.64],
   back: 4.2,
   final: 3.15,
@@ -60,7 +63,20 @@ export function vehicle(z, d) {
   return {
     ...{ x: 0, y: height(z), wz: 0, yaw: Math.atan(s), vx: 0, vz: 0, turn: 0 },
     ...{ z, d, k, wheel: 0, steer: 0, gear: 0, rpm: 900, shift: 0, wait: 0, gas: 0, pedal: 0 },
-    ...{ u: 0, w: 0, speed: 0, ax: 0, ay: 0, loose: 0, over: 0, slide: 0, rest: 0, wild: 0, tail: 1 },
+    ...{
+      u: 0,
+      w: 0,
+      speed: 0,
+      ax: 0,
+      ay: 0,
+      loose: 0,
+      over: 0,
+      slide: 0,
+      rest: 0,
+      wild: 0,
+      work: 0,
+      tail: 1,
+    },
     ...{ roll: 0, rollV: 0, nose: 0, noseV: 0, lift: 0, liftV: 0, hit: 0, scrape: 0 },
     omega: [0, 0, 0, 0], // wheel speeds
     angle: [0, 0, 0, 0],
@@ -95,7 +111,8 @@ const corners = [
 const bump = (x, z) =>
   Math.sin(x * 2.1 + z * 1.3) + Math.sin(z * 2.9 - x * 1.7) * 0.7 + Math.sin(z * 0.61) * 1.2
 
-// input: steer -1..1, gas 0..1, brake 0..1, hand true while the handbrake is on.
+// input: steer -1..1, gas 0..1, brake 0..1, hand true while the handbrake is on,
+// free true to drive without traction and stability control.
 export function step(c, input, dt) {
   const t = tune,
     sn = Math.sin(c.yaw),
@@ -149,12 +166,27 @@ export function step(c, input, dt) {
     else if (c.gear > 0 && (road * t.gears[c.gear - 1]) / t.gears[c.gear] < 2600 + 3300 * gas)
       (c.gear--, (c.shift = 0.06), (c.wait = 0.25))
   }
-  // Traction control trims wheelspin only. It lets go in tight, slow corners, and
-  // completely once the driver has started a slide with the handbrake.
-  c.wild = input.hand ? 1 : Math.max(0, c.wild - dt * (c.slide > 0.2 ? 0 : 2.5))
+  // Driver aids, as in a road car: they cut power and brake single wheels, and
+  // never steer. The handbrake switches them off, and they fade back in once it is
+  // released. With input.free they stay off.
+  c.wild = input.hand || input.free ? 1 : Math.max(0, c.wild - dt / t.fade)
+  const aid = 1 - c.wild,
+    beta = Math.atan2(w - t.rear * c.turn, Math.max(Math.abs(u), 3)), // slide at the rear axle
+    ahead = ramp(3, 8, u)
   const spinning = Math.max(Math.abs(c.omega[1]), Math.abs(c.omega[3])) * radius - Math.abs(u)
-  const tight = c.gear < 0 ? 0 : Math.abs(c.wheel) * (1 - ramp(t.tightFrom, t.tightTo, speed))
-  const trim = mix(1 - ramp(0.08, 0.24, spinning / Math.max(5, Math.abs(u))), 1, Math.max(c.wild, tight))
+  // Traction control holds the rear tyres just short of sliding.
+  const trim = mix(1, 1 - 0.97 * ramp(t.tractionFrom, t.tractionTo, c.work), aid)
+  // Stability control compares the turn asked for with the turn happening.
+  const asked = clamp(
+    (u * c.steer) / (t.front + t.rear + 0.0035 * u * u),
+    -13 / Math.max(u, 4),
+    13 / Math.max(u, 4),
+  )
+  const over = c.turn - clamp(c.turn, Math.min(0, asked), Math.max(0, asked)),
+    drift = beta - clamp(beta, -t.driftFree, t.driftFree)
+  const catching = clamp(over * 3400 - drift * 26000, -t.stability, t.stability) * aid * ahead
+  // Too much turn to the right is held by braking the left front wheel.
+  const hold = [Math.max(0, catching), 0, Math.max(0, -catching), 0]
   let twist = input.hand ? 0 : torque(c.rpm) * gas * trim * (c.shift ? 0.1 : 1) * 0.9
   if (!input.hand) twist -= (1 - gas) * 62 * ramp(1000, 7200, geared)
   if (c.gear < 0 && u < -14) twist = 0
@@ -178,7 +210,8 @@ export function step(c, input, dt) {
     fw = 0,
     mz = 0,
     loose = 0,
-    out = 0
+    out = 0,
+    work = 0
   for (let i = 0; i < 4; i++) {
     const { side: s, front } = wheels[i],
       ox = s * t.track,
@@ -228,14 +261,15 @@ export function step(c, input, dt) {
     const anti = ramp(-0.22, -0.1, sx * Math.sign(vx || 1)) // ABS on the foot brake only
     const stop =
       (brake * t.brake * (front ? t.balance : 1 - t.balance) * (speed > 2 ? anti : 1) +
-        (input.hand && !front ? t.handbrake : 0)) *
+        (input.hand && !front ? t.handbrake : 0) +
+        hold[i]) *
       dt
     next = Math.abs(next) <= stop / heavy ? 0 : next - (Math.sign(next) * stop) / heavy
     c.omega[i] = next
     c.angle[i] += next * dt
     const [fx1, fy1, slip] = grip(next)
     c.skid[i] = ramp(1.15, 2.6, slip) * ramp(1, 5, Math.hypot(next * radius - vx, vy))
-    if (!front) out = Math.max(out, Math.abs(vy) / pace)
+    if (!front) ((out = Math.max(out, Math.abs(vy) / pace)), (work = Math.max(work, slip)))
 
     const pu = fx1 * c1 - fy1 * s1,
       pw = fx1 * s1 + fy1 * c1
@@ -244,6 +278,7 @@ export function step(c, input, dt) {
     mz += along * pw - ox * pu
   }
   c.loose = loose
+  c.work = work
   c.over = Math.max(0, spinning)
   c.slide = Math.max(ramp(0.16, 0.32, out) * ramp(3, 7, speed), input.hand ? ramp(3, 7, speed) : 0)
 
