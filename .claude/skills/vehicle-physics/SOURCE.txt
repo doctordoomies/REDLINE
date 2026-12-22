@@ -1,0 +1,5 @@
+Source: https://github.com/n1ckyb/skills
+Commit: 6c3c5f29843cb8bfc1e3e1e342c6372c663e659c
+Path: skills/vehicle-physics
+Licence: MIT
+Unchanged.

@@ -289,7 +289,7 @@ function seat(t, dt = 1) {
   hero.body.position.y = mixed(was.lift, car.lift, t)
   const steer = mixed(was.steer, car.steer, t)
   hero.wheels.forEach((w, i) => {
-    w.spin.rotation.x = -w.side * (w.front ? car.spinF : car.spinR)
+    w.spin.rotation.x = -w.side * car.angle[i]
     w.mount.position.y = 0.352 + h[i] - mid - (w.front ? 1.48 : -1.48) * tilt - w.side * 0.862 * lean
     if (w.front) w.mount.rotation.y = (w.side < 0 ? Math.PI : 0) - steer
   })
@@ -303,18 +303,14 @@ function trail(dt) {
     rz = -Math.sin(car.yaw),
     due = dusty > (fine ? 0.022 : 0.045)
   hero.wheels.forEach((w, i) => {
-    const slip = w.front ? car.slipF : car.slipR,
-      moving = Math.min(1, car.speed / 5)
-    let heat = Math.max(0, slip - 0.13) * 5 * moving
-    if (!w.front) heat = Math.max(heat, (Math.abs(car.over) - 4) / 16)
-    heat = Math.min(1, heat)
+    const heat = car.skid[i]
     spot.set(w.side * 0.862, 0.012, w.front ? -1.48 : 1.48)
     rig.localToWorld(spot)
     tyre.lay(i, spot, rx, rz, heat * 0.72 * (1 - car.loose))
     if (!due) return
     if (car.loose > 0.2 && car.speed > 4)
       puff.puff(spot, car.vx, car.vz, 0.17 * Math.min(1, car.speed / 20), 1)
-    else if (heat > 0.3 && !w.front) puff.puff(spot, car.vx, car.vz, 0.2 * heat, 0)
+    else if (heat > 0.25) puff.puff(spot, car.vx, car.vz, 0.2 * heat, 0)
   })
   if (due) dusty = 0
 }

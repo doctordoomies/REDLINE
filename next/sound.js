@@ -66,11 +66,8 @@ export function sound() {
       const revs = c.rpm / 7200
       to(tone.frequency, 350 + 900 * revs + 3800 * c.gas * revs, 0.05)
       to(engine.gain, (0.1 + 0.12 * revs + 0.24 * c.gas) * (c.shift ? 0.35 : 1), 0.025)
-      const skid =
-        Math.min(1, Math.max(0, Math.max(c.slipR, c.slipF * 0.9) - 0.11) * 5) *
-        Math.min(1, c.speed / 8) *
-        (1 - c.loose)
-      const spin = Math.min(1, Math.abs(c.over) / 25) * (1 - c.loose)
+      const skid = Math.max(...c.skid) * (1 - c.loose),
+        spin = Math.min(1, c.over / 9) * (1 - c.loose)
       to(squeal.g, Math.max(skid * 0.5, spin * 0.35))
       to(squeal.f, 820 + 260 * skid + c.speed * 3)
       to(scrub.g, Math.max(skid * 0.12, c.scrape * 0.5))
