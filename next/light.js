@@ -116,5 +116,5 @@ export async function light(scene, renderer, detail = 4096) {
     key.target.position.copy(side).multiplyScalar(a).addScaledVector(up, b).addScaledVector(sun, p.dot(sun))
     key.position.copy(key.target.position).addScaledVector(sun, 110)
   }
-  return { key, dome, follow }
+  return { key, dome, follow, sun }
 }

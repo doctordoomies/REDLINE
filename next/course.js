@@ -7,7 +7,7 @@ export const loop = 1200,
 const tau = (2 * Math.PI) / loop
 export const mod = (a, n) => ((a % n) + n) % n
 export const centre = (z) => 46 * Math.sin(tau * z) + 17 * Math.sin(2 * tau * z + 1.1)
-const slope = (z) => tau * (46 * Math.cos(tau * z) + 34 * Math.cos(2 * tau * z + 1.1))
+export const slope = (z) => tau * (46 * Math.cos(tau * z) + 34 * Math.cos(2 * tau * z + 1.1))
 export const height = (z) => 2.6 * Math.sin(tau * z + 0.6) + 0.9 * Math.sin(3 * tau * z)
 // World point at lateral offset d and height h above the road surface.
 export function place(d, z, h = 0, out = []) {
@@ -18,6 +18,41 @@ export function place(d, z, h = 0, out = []) {
   out[2] = z - d * s * k
   return out
 }
+// The road position (z along it, d across it) of a world point, from a nearby guess.
+export function locate(x, wz, z = wz) {
+  for (let i = 0; i < 4; i++) {
+    const s = slope(z)
+    z += ((x - centre(z)) * s + wz - z) / (1 + s * s)
+  }
+  const s = slope(z)
+  return { z, d: (x - centre(z) - (wz - z) * s) / Math.hypot(1, s) }
+}
+// Height of the drivable ground and how loose it is: 0 asphalt, 1 gravel.
+const verge = [
+  [
+    [half + 0.05, -0.03],
+    [half + 1.6, -0.12],
+    [half + 3, -0.45],
+  ],
+  [
+    [half + 0.05, -0.03],
+    [half + 1.3, -0.3],
+    [half + 2.2, -0.42],
+    [half + 3.2, 0.1],
+  ],
+]
+export function surface(d, z) {
+  const base = height(z),
+    a = Math.abs(d)
+  if (a <= half) return { h: base, loose: 0 }
+  const v = verge[d > 0 ? 0 : 1]
+  let i = 0
+  while (i < v.length - 2 && a > v[i + 1][0]) i++
+  const t = Math.min(1, Math.max(0, (a - v[i][0]) / (v[i + 1][0] - v[i][0])))
+  return { h: base + v[i][1] + (v[i + 1][1] - v[i][1]) * t, loose: Math.min(1, (a - half) / 0.25) }
+}
+// Where a car's corner meets the guardrail and the rock face.
+export const walls = { right: half + 0.96, left: -(half + 2.75) }
 export const yaw = (z) => Math.atan(slope(z))
 export const pitch = (z) => Math.atan((height(z - 0.5) - height(z + 0.5)) / 1)
 

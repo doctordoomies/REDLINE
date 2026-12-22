@@ -50,7 +50,7 @@ export function mirror(renderer, scene, dome, hero, detail = 256) {
     },
     step(p) {
       if (taken === null) {
-        if (Math.abs(p.z - from) < 25) return
+        if (Math.abs(p.z - from) < (detail > 200 ? 25 : 70)) return
         cam.position.set(p.x, p.y + 0.8, p.z)
         from = p.z
         taken = 0
