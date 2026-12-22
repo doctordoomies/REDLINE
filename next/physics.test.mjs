@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { readFileSync, readdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { launch, put, step, vehicle, wheels } from './physics.js'
 import { centre, half, locate, place, slope } from './course.js'
@@ -105,6 +106,16 @@ test('holding the handbrake and a direction spins the car right round', (t) => {
       assert.ok(opposite < 0.01, 'the wheels never steer against the driver')
     }
 })
+test('the handbrake alone spins the car, even at 100 mph and with the gas held', () => {
+  for (const gas of [0, 1])
+    for (const v of [20, 30, 44.7, 60]) {
+      const c = start(v, 430, 0),
+        from = c.yaw
+      let turned = 0
+      run(c, 4, { hand: true, gas }, (c) => (open(c), (turned = Math.max(turned, Math.abs(c.yaw - from)))))
+      assert.ok(turned > 1.6, `${v} m/s turned ${turned}`)
+    }
+})
 test('full power and full lock in a low gear breaks the tail loose', (t) => {
   const c = start(9, 430, 0)
   let most = 0
@@ -172,4 +183,10 @@ test('a careful driver laps the whole loop', (t) => {
   t.diagnostic(`kept within ${far.toFixed(2)} m of the line over ${(430 - c.z).toFixed(0)} m`)
   assert.ok(far < 1.6 && 430 - c.z > 1200)
   assert.ok(Math.abs(centre(c.z)) < 80 && Math.abs(slope(c.z)) < 1)
+})
+test('every script on the page carries the same version', () => {
+  const page = readFileSync(new URL('index.html', import.meta.url), 'utf8')
+  const own = readdirSync(new URL('.', import.meta.url)).filter((f) => f.endsWith('.js'))
+  const versions = own.map((f) => page.match(new RegExp(`"\\./${f}\\?v=(\\d+)"`))?.[1])
+  assert.ok(versions[0] && versions.every((v) => v === versions[0]), own + ' ' + versions)
 })

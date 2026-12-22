@@ -141,6 +141,9 @@ addEventListener('keydown', (e) => {
 })
 addEventListener('keyup', (e) => held.delete(keys[e.code]))
 addEventListener('blur', () => held.clear())
+// A clicked button would keep the keyboard, and Space would press it again instead
+// of pulling the handbrake.
+addEventListener('click', (e) => e.detail && document.activeElement?.blur())
 for (const b of document.querySelectorAll('[data-pedal]')) {
   const k = b.dataset.pedal
   b.addEventListener('pointerdown', (e) => {
